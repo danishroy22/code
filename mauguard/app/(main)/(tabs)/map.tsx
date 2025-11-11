@@ -1,131 +1,172 @@
-import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Image, StyleSheet, Dimensions, Platform } from "react-native";
-import "maplibre-gl/dist/maplibre-gl.css";
-let maplibregl: any;
-if (Platform.OS === "web") {
-  // Only import maplibre-gl for web
-  // @ts-ignore
-  maplibregl = require("maplibre-gl");
-}
+import React, { useEffect, useRef } from "react";
+import { View, StyleSheet, Platform } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { WebView } from "react-native-webview";
 
-const { width } = Dimensions.get("window");
-
-function MapScreen() {
-  const mapContainer = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<number | null>(null);
+export default function MapScreen() {
+  const mapContainer = useRef<any>(null);
+  const webViewRef = useRef<any>(null);
 
   const markers = [
     {
       id: 1,
       title: "Faulty Wire",
       description: "Royal Rd, Ernest Florent",
-      coordinates: [57.4952, -20.2403],
+      latitude: -20.2403,
+      longitude: 57.4952,
       color: "red",
-      reports: 28,
-      image: require("../../../assets/images/faultywire.png"),
     },
     {
       id: 2,
       title: "Leaky Pipe",
       description: "Poupard Street, Paines Verte",
-      coordinates: [57.4793, -20.2431],
+      latitude: -20.2431,
+      longitude: 57.4793,
       color: "yellow",
-      reports: 21,
-      image: require("../../../assets/images/onboarding3.png"),
     },
   ];
 
+  // HTML content for the map
+  const mapHTML = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset='utf-8' />
+      <title>Incident Map</title>
+      <meta name='viewport' content='initial-scale=1,maximum-scale=1,user-scalable=no' />
+      <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+      <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+      <style>
+        body { margin: 0; padding: 0; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+      </style>
+    </head>
+    <body>
+      <div id='map'></div>
+      <script>
+        mapboxgl.accessToken = 'pk.eyJ1Ijoib3dlaXNzZyIsImEiOiJjbWh1cmowMzYwMnhkMmxzYm92bTg4a3BvIn0.bBRZq9gPE8U7oGdby0LQkA';
+        const map = new mapboxgl.Map({
+          container: 'map',
+          style: 'mapbox://styles/mapbox/streets-v12',
+          center: [57.4952, -20.2403],
+          zoom: 12
+        });
+
+        const markers = ${JSON.stringify(markers)};
+        markers.forEach(m => {
+          const el = document.createElement('div');
+          el.style.backgroundColor = m.color;
+          el.style.width = '20px';
+          el.style.height = '20px';
+          el.style.borderRadius = '50%';
+          el.style.border = '2px solid white';
+          el.style.cursor = 'pointer';
+          
+          new mapboxgl.Marker({ element: el })
+            .setLngLat([m.longitude, m.latitude])
+            .setPopup(new mapboxgl.Popup({ offset: 25 })
+              .setHTML('<div><strong>' + m.title + '</strong><p>' + m.description + '</p></div>')
+            )
+            .addTo(map);
+        });
+      </script>
+    </body>
+    </html>
+  `;
+
   useEffect(() => {
-    if (Platform.OS !== "web") return;
+    // Only run on web
+    if (Platform.OS !== 'web' || !mapContainer.current) return;
 
-    if (mapContainer.current) {
-      const map = new maplibregl.Map({
-        container: mapContainer.current,
-        style: "https://demotiles.maplibre.org/style.json",
-        center: [57.4952, -20.2403],
-        zoom: 13,
-      });
+    // Load mapbox-gl CSS
+    const link = document.createElement("link");
+    link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
+    link.rel = "stylesheet";
+    document.head.appendChild(link);
 
-      markers.forEach((m) => {
-        const el = document.createElement("div");
-        el.style.width = "18px";
-        el.style.height = "18px";
-        el.style.borderRadius = "50%";
-        el.style.border = "2px solid white";
-        el.style.background = m.color;
-        el.style.cursor = "pointer";
-        el.onclick = () => setSelected(m.id);
-        new maplibregl.Marker(el).setLngLat(m.coordinates as [number, number]).addTo(map);
-      });
-    }
+    // Dynamically import mapbox-gl
+    import("mapbox-gl").then((mapboxglModule: any) => {
+      const mapboxgl = mapboxglModule.default || mapboxglModule;
+      
+      mapboxgl.accessToken = "pk.eyJ1Ijoib3dlaXNzZyIsImEiOiJjbWh1cmowMzYwMnhkMmxzYm92bTg4a3BvIn0.bBRZq9gPE8U7oGdby0LQkA";
+
+      try {
+        const map = new mapboxgl.Map({
+          container: mapContainer.current!,
+          style: "mapbox://styles/mapbox/streets-v12",
+          center: [57.4952, -20.2403],
+          zoom: 12,
+        });
+
+        // Add markers
+        markers.forEach((m) => {
+          const el = document.createElement("div");
+          el.className = "marker";
+          el.style.backgroundColor = m.color;
+          el.style.width = "20px";
+          el.style.height = "20px";
+          el.style.borderRadius = "50%";
+          el.style.border = "2px solid white";
+          el.style.cursor = "pointer";
+
+          new mapboxgl.Marker({ element: el })
+            .setLngLat([m.longitude, m.latitude])
+            .setPopup(
+              new mapboxgl.Popup({ offset: 25 }).setHTML(
+                `<div><strong>${m.title}</strong><p>${m.description}</p></div>`
+              )
+            )
+            .addTo(map);
+        });
+      } catch (error) {
+        console.error("Map initialization error:", error);
+      }
+    }).catch((error: any) => {
+      console.error("Failed to import mapbox-gl:", error);
+    });
+
+    return () => {
+      const link = document.querySelector("link[href*='mapbox-gl.css']");
+      if (link) link.remove();
+    };
   }, []);
 
-  if (Platform.OS === "web") {
+  // On native, show WebView
+  if (Platform.OS !== 'web') {
     return (
-      <View style={styles.container}>
-        <div ref={mapContainer} style={{ width: "100%", height: "100%" }} />
-        {selected && (
-          <View style={styles.popupCard}>
-            <Image
-              source={markers.find((m) => m.id === selected)?.image}
-              style={styles.popupImage}
-            />
-            <View style={{ padding: 10 }}>
-              <Text style={styles.popupTitle}>
-                {markers.find((m) => m.id === selected)?.title}
-              </Text>
-              <Text style={styles.popupSubtitle}>
-                📍 {markers.find((m) => m.id === selected)?.description}
-              </Text>
-              <Text style={styles.popupReports}>
-                💬 {markers.find((m) => m.id === selected)?.reports} Reports
-              </Text>
-            </View>
-          </View>
-        )}
-      </View>
+      <SafeAreaView style={styles.container}>
+        <WebView
+          ref={webViewRef}
+          style={styles.webView}
+          source={{ html: mapHTML }}
+          originWhitelist={['*']}
+          javaScriptEnabled={true}
+          domStorageEnabled={true}
+          startInLoadingState={true}
+        />
+      </SafeAreaView>
     );
   }
 
-  // Fallback message for mobile (Expo Go)
+  // On web, show map
   return (
-    <View style={styles.mobileFallback}>
-      <Text style={styles.mobileText}>
-        🗺️ Map view not supported in Expo Go yet. It’ll appear in web or standalone build.
-      </Text>
+    <View style={styles.container}>
+      <div ref={mapContainer} style={styles.mapContainer as any} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  mobileFallback: {
+  container: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
   },
-  mobileText: { fontSize: 16, textAlign: "center", color: "#444" },
-  popupCard: {
-    position: "absolute",
-    bottom: 100,
-    alignSelf: "center",
-    backgroundColor: "#fff",
-    borderRadius: 15,
-    width: width * 0.9,
-    shadowColor: "#000",
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 8,
+  webView: {
+    flex: 1,
   },
-  popupImage: {
+  mapContainer: {
+    flex: 1,
     width: "100%",
-    height: 120,
-    borderTopLeftRadius: 15,
-    borderTopRightRadius: 15,
-  },
-  popupTitle: { fontSize: 16, fontWeight: "bold", color: "#111" },
-  popupSubtitle: { color: "#444", fontSize: 13, marginTop: 2 },
-  popupReports: { color: "#555", fontSize: 13, marginTop: 2 },
+    height: "100%",
+  } as any,
 });
-export default MapScreen;
+
