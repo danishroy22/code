@@ -1,7 +1,9 @@
 {
   "expo": {
-    "name": "",
+    "name": "MauGuard",
     "slug": "mauguard",
+    "version": "1.0.0",
+    "scheme": "mauguard",
     "icon": "./assets/images/MauGuard.png",
     "splash": {
       "image": "./assets/images/MauGuard.png",
@@ -23,6 +25,11 @@
           "imageWidth": 200
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
   }
 }
