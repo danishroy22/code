@@ -6,6 +6,8 @@ import {
   Image,
   TouchableOpacity,
   Dimensions,
+  StatusBar,
+  SafeAreaView,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -18,14 +20,20 @@ export default function Signup() {
   const [password, setPassword] = useState("");
 
   return (
-    <View
+    <SafeAreaView
       style={{
         flex: 1,
         backgroundColor: "#fff",
-        paddingHorizontal: 28,
-        paddingTop: 80,
       }}
     >
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: 28,
+          paddingTop: 40,
+        }}
+      >
       {/* Small Logo */}
       <Image
         source={require("../assets/images/MauGuard.png")}
@@ -129,6 +137,7 @@ export default function Signup() {
           Create my Account
         </Text>
       </TouchableOpacity>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Image, TouchableOpacity, Dimensions } from "react-native";
+import { View, Text, Image, TouchableOpacity, Dimensions, StatusBar, SafeAreaView } from "react-native";
 import { useRouter } from "expo-router";
 
 export default function Step3() {
@@ -7,16 +7,22 @@ export default function Step3() {
   const { width, height } = Dimensions.get("window");
 
   return (
-    <View
+    <SafeAreaView
       style={{
         flex: 1,
         backgroundColor: "#fff",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingVertical: height * 0.08,
-        paddingHorizontal: 24,
       }}
     >
+      <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingVertical: height * 0.08,
+          paddingHorizontal: 24,
+        }}
+      >
       <View>
         <Text
           style={{
@@ -68,6 +74,7 @@ export default function Step3() {
   </Text>
 </TouchableOpacity>
 
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

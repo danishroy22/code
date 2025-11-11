@@ -1,38 +1,61 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import { View, Text } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { View, Text, Image, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const ACTIVE = "#2563eb";
-const INACTIVE = "#111";
+const ACTIVE = "#2549FF";
+const INACTIVE = "#111111";
 
-const Label = ({ name, focused }: { name: string; focused: boolean }) => (
-  <Text numberOfLines={1} style={{ fontSize: 12, color: focused ? ACTIVE : INACTIVE, marginTop: 4, textAlign: "center", width: 60 }}>
-    {name}
-  </Text>
+const TabIcon = ({ name, focused, iconSource }: { name: string; focused: boolean; iconSource: any }) => (
+  <View style={{ alignItems: "center", gap: 2, minWidth: 60 }}>
+    <Image 
+      source={iconSource} 
+      style={{ 
+        width: 38, 
+        height: 38,
+        tintColor: focused ? ACTIVE : INACTIVE 
+      }} 
+      resizeMode="contain"
+    />
+    <Text 
+      numberOfLines={1}
+      ellipsizeMode="clip"
+      style={{ 
+        fontSize: 10, 
+        color: focused ? ACTIVE : INACTIVE,
+        fontWeight: "700",
+        letterSpacing: -0.2,
+        textAlign: "center",
+        width: 60
+      }}
+    >
+      {name}
+    </Text>
+  </View>
 );
 
 export default function Layout() {
   const insets = useSafeAreaInsets();
-  const height = 64 + Math.max(insets.bottom, 60); 
+  
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarItemStyle: { paddingVertical: 2 },
         tabBarStyle: {
-          backgroundColor: "#fff",
-          height,
-          paddingTop: 15,
-          paddingBottom: Math.max(insets.bottom, 10),
-          borderTopWidth: 0,
-          elevation: 12,
-          shadowColor: "#000",
-          shadowOpacity: 0.08,
-          shadowOffset: { width: 0, height: -4 },
-          shadowRadius: 8,
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: "#FFFFFF",
+          height: 76 + insets.bottom,
+          paddingTop: 18,
+          paddingBottom: insets.bottom,
+          paddingHorizontal: 16,
+          borderTopWidth: 1,
+          borderTopColor: "#E5E5E5",
+          elevation: 0,
+          shadowOpacity: 0,
         },
       }}
     >
@@ -40,10 +63,11 @@ export default function Layout() {
         name="home"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={{ alignItems: "center" }}>
-              <Ionicons name={focused ? "home" : "home-outline"} size={26} color={focused ? ACTIVE : INACTIVE} />
-              <Label name="Home" focused={focused} />
-            </View>
+            <TabIcon 
+              name="Home" 
+              focused={focused} 
+              iconSource={require("../../../assets/navIcons/Home.png")}
+            />
           ),
         }}
       />
@@ -51,10 +75,11 @@ export default function Layout() {
         name="map"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={{ alignItems: "center" }}>
-              <Ionicons name={focused ? "location" : "location-outline"} size={26} color={focused ? ACTIVE : INACTIVE} />
-              <Label name="Map" focused={focused} />
-            </View>
+            <TabIcon 
+              name="Map" 
+              focused={focused} 
+              iconSource={require("../../../assets/navIcons/Map.png")}
+            />
           ),
         }}
       />
@@ -62,10 +87,11 @@ export default function Layout() {
         name="scan"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={{ alignItems: "center" }}>
-              <MaterialCommunityIcons name="camera-iris" size={26} color={focused ? ACTIVE : INACTIVE} />
-              <Label name="Snap" focused={focused} />
-            </View>
+            <TabIcon 
+              name="Snap" 
+              focused={focused} 
+              iconSource={require("../../../assets/navIcons/Snap.png")}
+            />
           ),
         }}
       />
@@ -73,10 +99,11 @@ export default function Layout() {
         name="reports"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={{ alignItems: "center" }}>
-              <Ionicons name={focused ? "refresh-circle" : "refresh-circle-outline"} size={26} color={focused ? ACTIVE : INACTIVE} />
-              <Label name="Reports" focused={focused} />
-            </View>
+            <TabIcon 
+              name="Reports" 
+              focused={focused} 
+              iconSource={require("../../../assets/navIcons/Reports.png")}
+            />
           ),
         }}
       />
@@ -84,10 +111,11 @@ export default function Layout() {
         name="profile"
         options={{
           tabBarIcon: ({ focused }) => (
-            <View style={{ alignItems: "center" }}>
-              <Ionicons name={focused ? "person" : "person-outline"} size={26} color={focused ? ACTIVE : INACTIVE} />
-              <Label name="Profile" focused={focused} />
-            </View>
+            <TabIcon 
+              name="Profile" 
+              focused={focused} 
+              iconSource={require("../../../assets/navIcons/Profile.png")}
+            />
           ),
         }}
       />

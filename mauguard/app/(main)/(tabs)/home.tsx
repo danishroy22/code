@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   Dimensions,
   Platform,
+  StatusBar,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -61,14 +62,12 @@ export default function Home() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContainer}
       >
-        {/* tiny white space before the banner */}
-        <View style={styles.topSpacer} />
-
         {/* HERO HEADER */}
         <View style={styles.headerWrap}>
           <LinearGradient
@@ -161,14 +160,14 @@ export default function Home() {
           </View>
         ))}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const CARD_RADIUS = 16;
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
     backgroundColor: "#F6F7FB",
   },
@@ -176,19 +175,14 @@ const styles = StyleSheet.create({
     paddingBottom: 120,
   },
 
-  /** slim white gap above banner **/
-  topSpacer: {
-    height: 50, // tweak 6–10 to match your device/figma
-    backgroundColor: "#FFFFFF",
-  },
-
   /** HEADER **/
   headerWrap: {
     width,
-    height: 124,
+    height: 170,
     overflow: "hidden",
     position: "relative",
     justifyContent: "flex-end",
+    paddingTop: Platform.OS === "ios" ? 44 : StatusBar.currentHeight || 0,
   },
   headerGradient: {
     ...StyleSheet.absoluteFillObject,
