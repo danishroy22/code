@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   primaryText: { color: "#fff", fontWeight: "600" },
   shutterWrap: {
     position: "absolute",
-    bottom: TAB_BAR_HEIGHT / 2 + 8, // keeps it above your tab bar on both platforms
+    bottom: TAB_BAR_HEIGHT + 20,
     width: "100%",
     alignItems: "center",
   },

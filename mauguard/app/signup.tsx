@@ -47,9 +47,11 @@ export default function Signup() {
 
       <Text
         style={{
-          fontSize: width * 0.09,
-          fontWeight: "700",
-          color: "#000",
+          fontSize: 32,
+          fontFamily: "Figtree-SemiBold",
+          fontWeight: "600",
+          color: "#111111",
+          letterSpacing: -0.96,
           marginBottom: 40,
         }}
       >
@@ -71,9 +73,10 @@ export default function Signup() {
         <Ionicons name="person-outline" size={20} color="#555" />
         <TextInput
           placeholder="Name"
+          placeholderTextColor="#8D8D8D"
           value={name}
           onChangeText={setName}
-          style={{ flex: 1, padding: 12, fontSize: 15 }}
+          style={{ flex: 1, padding: 12, fontSize: 16, fontFamily: "Figtree-Medium", letterSpacing: -0.32 }}
         />
       </View>
 
@@ -92,11 +95,12 @@ export default function Signup() {
         <Ionicons name="mail-outline" size={20} color="#555" />
         <TextInput
           placeholder="Email"
+          placeholderTextColor="#8D8D8D"
           keyboardType="email-address"
           autoCapitalize="none"
           value={email}
           onChangeText={setEmail}
-          style={{ flex: 1, padding: 12, fontSize: 15 }}
+          style={{ flex: 1, padding: 12, fontSize: 16, fontFamily: "Figtree-Medium", letterSpacing: -0.32 }}
         />
       </View>
 
@@ -115,10 +119,11 @@ export default function Signup() {
         <Ionicons name="lock-closed-outline" size={20} color="#555" />
         <TextInput
           placeholder="Password"
+          placeholderTextColor="#8D8D8D"
           secureTextEntry
           value={password}
           onChangeText={setPassword}
-          style={{ flex: 1, padding: 12, fontSize: 15 }}
+          style={{ flex: 1, padding: 12, fontSize: 16, fontFamily: "Figtree-Medium", letterSpacing: -0.32 }}
         />
       </View>
 

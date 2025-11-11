@@ -42,20 +42,26 @@ export default function Layout() {
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
+        tabBarItemStyle: {
+          paddingVertical: 0,
+        },
         tabBarStyle: {
           position: 'absolute',
           bottom: 0,
           left: 0,
           right: 0,
           backgroundColor: "#FFFFFF",
-          height: 76 + insets.bottom,
-          paddingTop: 18,
+          height: 58 + insets.bottom,
+          paddingTop: 28,
           paddingBottom: insets.bottom,
           paddingHorizontal: 16,
           borderTopWidth: 1,
           borderTopColor: "#E5E5E5",
           elevation: 0,
           shadowOpacity: 0,
+          flexDirection: 'row',
+          justifyContent: 'space-around',
+          alignItems: 'center',
         },
       }}
     >

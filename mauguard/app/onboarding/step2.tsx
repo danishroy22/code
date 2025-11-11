@@ -1,10 +1,39 @@
-import React from "react";
-import { View, Text, Image, TouchableOpacity, Dimensions, StatusBar, SafeAreaView } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { View, Text, Image, TouchableOpacity, Dimensions, StatusBar, SafeAreaView, Animated } from "react-native";
 import { useRouter } from "expo-router";
+import { typography, buttons } from "../../constants/styles";
+import Button from "../../components/Button";
 
 export default function Step2() {
   const router = useRouter();
   const { width, height } = Dimensions.get("window");
+  
+  // Animation values
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(0.8)).current;
+  const translateYAnim = useRef(new Animated.Value(50)).current;
+
+  useEffect(() => {
+    // Animated sequence: fade in, scale up, and slide up
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 50,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateYAnim, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   return (
     <SafeAreaView
@@ -26,11 +55,9 @@ export default function Step2() {
       <View>
         <Text
           style={{
-            fontSize: width * 0.07,
-            fontWeight: "700",
-            textAlign: "center",
-            color: "#000",
+            ...typography.onboardingTitle,
             marginBottom: 12,
+            paddingHorizontal: 15,
           }}
         >
           Open, Snap, Report
@@ -38,11 +65,9 @@ export default function Step2() {
 
         <Text
           style={{
-            fontSize: width * 0.04,
-            color: "#555",
-            textAlign: "center",
-            lineHeight: 22,
+            ...typography.onboardingDescription,
             marginBottom: 30,
+            paddingHorizontal: 25,
           }}
         >
           If you notice something needs fixing, simply take out your phone, take
@@ -50,29 +75,26 @@ export default function Step2() {
         </Text>
       </View>
 
-      <Image
+      <Animated.Image
         source={require("../../assets/images/onboarding2.png")}
         style={{
           width: width * 0.9,
           height: height * 0.45,
           resizeMode: "contain",
+          opacity: fadeAnim,
+          transform: [
+            { scale: scaleAnim },
+            { translateY: translateYAnim },
+          ],
         }}
       />
 
-      <TouchableOpacity
+      <Button
+        variant="primary"
         onPress={() => router.push("/onboarding/step3")}
-        style={{
-          backgroundColor: "#2563eb",
-          paddingVertical: 16,
-          width: width * 0.8,
-          borderRadius: 30,
-          alignItems: "center",
-        }}
       >
-        <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>
-          Next
-        </Text>
-      </TouchableOpacity>
+        Next
+      </Button>
       </View>
     </SafeAreaView>
   );

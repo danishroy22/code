@@ -14,7 +14,7 @@ import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
 const PRIMARY = "#2563eb";
-const BG = "#F6F7FB";
+const BG = "#FFFFFF";
 const TEXT = "#111827";
 const MUTED = "#6B7280";
 const CARD = "#FFFFFF";
@@ -35,16 +35,18 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: BG }} edges={["top", "left", "right"]}>
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <ScrollView
+        style={{ backgroundColor: "#FFFFFF" }}
         contentContainerStyle={{
           paddingHorizontal: 20,
-          paddingTop: 8,
+          paddingTop: insets.top + 10,
+          paddingBottom: 92 + insets.bottom,
         }}
         showsVerticalScrollIndicator={false}
       >
         {/* Header Card */}
-        <View style={[styles.card, { marginTop: 45 }]}>
+        <View style={styles.card}>
           <View style={styles.headerRow}>
             <View style={styles.avatarWrap}>
               <Image source={user.avatar} style={styles.avatar} />
@@ -158,7 +160,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutTxt}>Log Out</Text>
         </TouchableOpacity>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -224,8 +226,19 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   avatar: { width: 40, height: 40, borderRadius: 8, resizeMode: "contain" },
-  name: { fontSize: 18, fontWeight: "700", color: TEXT },
-  muted: { color: MUTED, fontSize: 13, marginTop: 2 },
+  name: { 
+    fontSize: 18, 
+    fontFamily: "Figtree-Bold", 
+    fontWeight: "700", 
+    color: TEXT 
+  },
+  muted: { 
+    color: MUTED, 
+    fontSize: 13, 
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    marginTop: 2 
+  },
   editBtn: {
     paddingHorizontal: 10,
     height: 30,
@@ -238,15 +251,31 @@ const styles = StyleSheet.create({
     gap: 6,
     marginLeft: 8,
   },
-  editTxt: { color: PRIMARY, fontWeight: "700", fontSize: 13 },
+  editTxt: { 
+    color: PRIMARY, 
+    fontFamily: "Figtree-Bold",
+    fontWeight: "700", 
+    fontSize: 13 
+  },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
     marginTop: 12,
   },
-  statValue: { fontSize: 18, fontWeight: "800", color: TEXT },
-  statLabel: { fontSize: 12, color: MUTED, marginTop: 2 },
+  statValue: { 
+    fontSize: 18, 
+    fontFamily: "Figtree-ExtraBold",
+    fontWeight: "800", 
+    color: TEXT 
+  },
+  statLabel: { 
+    fontSize: 12, 
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    color: MUTED, 
+    marginTop: 2 
+  },
   divider: { width: 1, height: 28, backgroundColor: "#E5E7EB" },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 10 },
   rowIcon: {
@@ -258,8 +287,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginRight: 10,
   },
-  rowTitle: { fontSize: 15, fontWeight: "700", color: TEXT },
-  rowSub: { fontSize: 12.5, color: MUTED, marginTop: 2 },
+  rowTitle: { 
+    fontSize: 15, 
+    fontFamily: "Figtree-Bold",
+    fontWeight: "700", 
+    color: TEXT 
+  },
+  rowSub: { 
+    fontSize: 12.5, 
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    color: MUTED, 
+    marginTop: 2 
+  },
   separator: {
     height: 1,
     backgroundColor: "#EEF0F5",
@@ -276,5 +316,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  logoutTxt: { color: "#EF4444", fontWeight: "800", fontSize: 15 },
+  logoutTxt: { 
+    color: "#EF4444", 
+    fontFamily: "Figtree-ExtraBold",
+    fontWeight: "800", 
+    fontSize: 15 
+  },
 });

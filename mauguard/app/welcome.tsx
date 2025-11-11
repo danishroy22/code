@@ -1,6 +1,8 @@
 import React from "react";
 import { View, Text, Image, TouchableOpacity, Dimensions, StatusBar, SafeAreaView } from "react-native";
 import { useRouter } from "expo-router";
+import Button from "../components/Button";
+import { typography } from "../constants/styles";
 
 export default function Auth() {
   const router = useRouter();
@@ -25,54 +27,39 @@ export default function Auth() {
       <Image
         source={require("../assets/images/MauGuard.png")}
         style={{
-          width: width * 0.35,
-          height: width * 0.35,
+          width: 140,
+          height: 140,
           resizeMode: "contain",
           marginBottom: 20,
         }}
       />
       <Text
         style={{
-          fontSize: width * 0.08,
+          fontSize: 37.4,
+          fontFamily: "Figtree-SemiBold",
           fontWeight: "600",
-          color: "#000",
+          color: "#111111",
+          letterSpacing: -1.122,
           marginBottom: 60,
         }}
       >
         MauGuard
       </Text>
 
-      <TouchableOpacity
-        onPress={() => router.replace("/signup")}
-        style={{
-          backgroundColor: "#2563eb",
-          width: width * 0.8,
-          paddingVertical: 16,
-          borderRadius: 30,
-          alignItems: "center",
-          marginBottom: 16,
-        }}
+      <Button
+        variant="primary"
+        onPress={() => router.push("/(auth)/signup")}
+        style={{ marginBottom: 16 }}
       >
-        <Text style={{ color: "#fff", fontSize: 16, fontWeight: "600" }}>
-          Sign Up
-        </Text>
-      </TouchableOpacity>
+        Sign Up
+      </Button>
 
-      <TouchableOpacity
-        onPress={() => router.replace("login")}
-        style={{
-          borderColor: "#2563eb",
-          borderWidth: 1.5,
-          width: width * 0.8,
-          paddingVertical: 16,
-          borderRadius: 30,
-          alignItems: "center",
-        }}
+      <Button
+        variant="secondary"
+        onPress={() => router.push("/(auth)/login")}
       >
-        <Text style={{ color: "#2563eb", fontSize: 16, fontWeight: "600" }}>
-          Log In
-        </Text>
-      </TouchableOpacity>
+        Log In
+      </Button>
       </View>
     </SafeAreaView>
   );

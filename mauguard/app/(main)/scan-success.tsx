@@ -1,8 +1,12 @@
 import React from "react";
-import { View, Text, StyleSheet, Image, TouchableOpacity, Share } from "react-native";
+import { View, Text, StyleSheet, Share, TouchableOpacity } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import IncidentCard from "../../components/IncidentCard";
+import { Ionicons } from "@expo/vector-icons";
 
 export default function ScanSuccess() {
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { mode = "new", uri } = useLocalSearchParams<{ mode?: "new" | "updated"; uri: string }>();
 
@@ -14,35 +18,108 @@ export default function ScanSuccess() {
   };
 
   return (
-    <View style={{ flex: 1, padding: 16 }}>
-      <Text style={styles.h1}>{isNew ? "New Incident Created!" : "Incident Updated!"}</Text>
+    <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+      <View
+        style={{
+          paddingHorizontal: 26,
+          paddingTop: insets.top + 10,
+          paddingBottom: 32,
+        }}
+      >
+        {/* Title */}
+        <Text style={styles.title}>
+          {isNew ? "New Incident Created!" : "Incident Updated!"}
+        </Text>
 
-      <View style={styles.card}>
-        <Image source={{ uri }} style={{ width: "100%", height: 150 }} />
-        <View style={{ padding: 12 }}>
-          <Text style={styles.title}>Faulty Wire</Text>
-          <Text style={styles.meta}>Royal Rd, Ernest Florent</Text>
-          <Text style={styles.meta}>{isNew ? "28 Reports" : "29 Reports"}</Text>
+        {/* Incident card */}
+        <IncidentCard
+          image={require("../../assets/images/faultywire.png")}
+          title="Faulty Wire"
+          age="1 day old"
+          location="Royal Rd, Ernest Florent"
+          reports={isNew ? 28 : 29}
+          upvotes={isNew ? 208 : 1}
+          upvoted={true}
+          onUpvote={() => {}}
+        />
+
+        {/* Thank you message */}
+        <Text style={styles.message}>
+          Thank you for contributing to the improvement of your local infrsatructure. Proper authorities will review and adress your report shortly.
+        </Text>
+
+        {/* Buttons */}
+        <View style={styles.buttonContainer}>
+          {/* Share button - green */}
+          <TouchableOpacity
+            onPress={onShare}
+            style={[styles.button, styles.shareButton]}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="share-outline" size={20} color="#FFFFFF" />
+            <Text style={styles.buttonText}>Share Incident</Text>
+          </TouchableOpacity>
+
+          {/* Go to Home button - blue */}
+          <TouchableOpacity
+            onPress={() => router.replace("/(main)/(tabs)/home")}
+            style={styles.button}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="home" size={20} color="#FFFFFF" />
+            <Text style={styles.buttonText}>Go To Home</Text>
+          </TouchableOpacity>
         </View>
       </View>
-
-      <TouchableOpacity onPress={onShare} style={[styles.btn, styles.ghost]}>
-        <Text style={[styles.btnText, { color: "#0F172A" }]}>Share Incident</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => router.replace("/(main)/home")} style={[styles.btn, { backgroundColor: "#2563eb" }]}>
-        <Text style={styles.btnText}>Go To Home</Text>
-      </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  h1: { fontSize: 22, fontWeight: "800", color: "#111827", marginBottom: 14, marginTop: 50 },
-  card: { borderRadius: 14, overflow: "hidden", borderWidth: 1, borderColor: "#E5E7EB", backgroundColor: "#fff" },
-  title: { fontWeight: "800", fontSize: 16, color: "#111" },
-  meta: { color: "#6B7280", marginTop: 4, fontSize: 13 },
-  btn: { marginTop: 14, paddingVertical: 14, borderRadius: 24, alignItems: "center" },
-  btnText: { color: "#fff", fontWeight: "700" },
-  ghost: { backgroundColor: "#F3F4F6" },
+  title: {
+    fontFamily: "Figtree-SemiBold",
+    fontWeight: "600",
+    fontSize: 32,
+    letterSpacing: -0.96,
+    color: "#111111",
+    marginBottom: 20,
+    textAlign: "center",
+  },
+  message: {
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    fontSize: 16,
+    letterSpacing: -0.48,
+    color: "#595959",
+    textAlign: "center",
+    marginTop: 64,
+    lineHeight: 22,
+  },
+  buttonContainer: {
+    marginTop: 50,
+    gap: 12,
+    alignItems: "center",
+  },
+  button: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    backgroundColor: "#2549FF",
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 99,
+    width: "100%",
+    maxWidth: 350,
+  },
+  shareButton: {
+    backgroundColor: "#197655",
+  },
+  buttonText: {
+    fontFamily: "Figtree-SemiBold",
+    fontWeight: "600",
+    fontSize: 16,
+    letterSpacing: -0.48,
+    color: "#FFFFFF",
+  },
 });

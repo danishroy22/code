@@ -64,12 +64,7 @@ const statusStyle = (s: Status) => {
 const StatusPill = ({ status }: { status: Status }) => {
   const c = statusStyle(status);
   return (
-    <View
-      style={[
-        styles.pill,
-        { backgroundColor: c.bg, borderColor: c.bg, paddingHorizontal: 10, marginRight: -14 },
-      ]}
-    >
+    <View style={[styles.pill, { backgroundColor: c.bg }]}>
       <Text style={[styles.pillText, { color: c.fg }]}>{status}</Text>
     </View>
   );
@@ -78,26 +73,25 @@ const StatusPill = ({ status }: { status: Status }) => {
 const ReportItem = ({ r }: { r: Report }) => {
   return (
     <TouchableOpacity activeOpacity={0.9} style={styles.card}>
+      <StatusPill status={r.status} />
+      
       <Image source={r.image} style={styles.thumb} />
+      
       <View style={{ flex: 1 }}>
         <View style={styles.titleRow}>
           <Text style={styles.title} numberOfLines={1}>
             {r.title}
           </Text>
-          <StatusPill status={r.status} />
-        </View>
-
-        {/* date */}
-        <View style={styles.metaRow}>
-          <Ionicons name="calendar-outline" size={14} color="#6B7280" />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {r.date}
-          </Text>
+          <Text style={styles.dateText}>{r.date}</Text>
         </View>
 
         {/* location */}
-        <View style={[styles.metaRow, { marginTop: 6 }]}>
-          <Ionicons name="location-outline" size={14} color="#6B7280" />
+        <View style={styles.metaRow}>
+          <Image 
+            source={require("../../../assets/icons/locationMark.png")} 
+            style={{ width: 16, height: 16 }}
+            resizeMode="contain"
+          />
           <Text style={styles.metaText} numberOfLines={1}>
             {r.place}
           </Text>
@@ -110,11 +104,11 @@ const ReportItem = ({ r }: { r: Report }) => {
 export default function ReportsScreen() {
   const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#F6F7FB" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingTop: 35,
+          paddingHorizontal: 26,
+          paddingTop: 10,
           paddingBottom: 92 + insets.bottom, // room for tab bar
         }}
         showsVerticalScrollIndicator={false}
@@ -131,57 +125,80 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   h1: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#111827",
+    fontFamily: "Figtree-SemiBold",
+    fontWeight: "600",
+    fontSize: 32,
+    color: "#111111",
+    letterSpacing: -0.96,
     marginBottom: 20,
     marginTop: 6,
   },
   card: {
     flexDirection: "row",
-    gap: 12,
+    gap: 19,
     alignItems: "center",
-    padding: 30,
-    borderRadius: 14,
+    paddingTop: 18,
+    paddingBottom: 18,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "#E0DCDC",
     backgroundColor: "#fff",
-    marginBottom: 12,
-    // soft shadow (iOS) + elevation (Android)
-    shadowColor: "#000",
-    shadowOpacity: 0.08,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 8,
-    elevation: 3,
+    marginBottom: 16,
+    position: "relative",
   },
   thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
+    width: 75,
+    height: 75,
+    borderRadius: 8,
+    backgroundColor: "#AEAEAE",
   },
   titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
+    flexDirection: "column",
+    gap: 1,
+    marginBottom: 19,
   },
   title: {
-    flex: 1,
-    fontSize: 15.5,
-    fontWeight: "700",
-    color: "#111827",
+    fontFamily: "Figtree-SemiBold",
+    fontWeight: "600",
+    fontSize: 20,
+    color: "#111111",
+    letterSpacing: -0.6,
+  },
+  dateText: {
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    fontSize: 12,
+    color: "#737373",
+    letterSpacing: -0.36,
   },
   pill: {
-    height: 22,
+    position: "absolute",
+    top: 11,
+    right: 12,
     borderRadius: 6,
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
-    marginLeft: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
   },
-  pillText: { fontSize: 11, fontWeight: "700", letterSpacing: 0.2 },
+  pillText: {
+    fontFamily: "Figtree-Bold",
+    fontWeight: "700",
+    fontSize: 12,
+    letterSpacing: 1.56,
+  },
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
-  metaText: { fontSize: 12.5, color: "#6B7280", flexShrink: 1 },
+  metaText: {
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    fontSize: 14,
+    color: "#111111",
+    letterSpacing: -0.42,
+    flexShrink: 1,
+  },
 });

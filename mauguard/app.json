@@ -14,7 +14,8 @@
       "package": "com.anonymous.mauguard"
     },
     "ios": {
-      "supportsTabletMode": true
+      "supportsTabletMode": true,
+      "bundleIdentifier": "com.mauguard.app"
     },
     "plugins": [
       [
@@ -25,7 +26,16 @@
           "imageWidth": 200
         }
       ],
-      "expo-asset"
+      [
+        "expo-asset",
+        {
+          "assets": [
+            "./assets/images/",
+            "./assets/navIcons/",
+            "./assets/font/"
+          ]
+        }
+      ]
     ],
     "extra": {
       "router": {
