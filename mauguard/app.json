@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "",
+    "slug": "mauguard",
+    "icon": "./assets/images/MauGuard.png",
+    "splash": {
+      "image": "./assets/images/MauGuard.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "android": {
+      "package": "com.anonymous.mauguard"
+    },
+    "ios": {
+      "supportsTabletMode": true
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/images/MauGuard.png",
+          "imageWidth": 200
+        }
+      ]
+    ]
+  }
+}

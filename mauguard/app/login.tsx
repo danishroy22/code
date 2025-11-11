@@ -1,0 +1,112 @@
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  Image,
+  TouchableOpacity,
+  Dimensions,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+
+export default function Login() {
+  const router = useRouter();
+  const { width } = Dimensions.get("window");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "#fff",
+        paddingHorizontal: 28,
+        paddingTop: 80,
+      }}
+    >
+      {/* Small Logo */}
+      <Image
+        source={require("../assets/images/MauGuard.png")}
+        style={{
+          width: 45,
+          height: 45,
+          resizeMode: "contain",
+          marginBottom: 25,
+        }}
+      />
+
+      <Text
+        style={{
+          fontSize: width * 0.09,
+          fontWeight: "700",
+          color: "#000",
+          marginBottom: 40,
+        }}
+      >
+        Log In
+      </Text>
+
+      {/* Email Input */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          borderWidth: 1,
+          borderColor: "#ddd",
+          borderRadius: 10,
+          paddingHorizontal: 12,
+          marginBottom: 18,
+        }}
+      >
+        <Ionicons name="mail-outline" size={20} color="#555" />
+        <TextInput
+          placeholder="Email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          value={email}
+          onChangeText={setEmail}
+          style={{ flex: 1, padding: 12, fontSize: 15 }}
+        />
+      </View>
+
+      {/* Password Input */}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          borderWidth: 1,
+          borderColor: "#ddd",
+          borderRadius: 10,
+          paddingHorizontal: 12,
+          marginBottom: 40,
+        }}
+      >
+        <Ionicons name="lock-closed-outline" size={20} color="#555" />
+        <TextInput
+          placeholder="Password"
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          style={{ flex: 1, padding: 12, fontSize: 15 }}
+        />
+      </View>
+
+      {/* Button */}
+      <TouchableOpacity
+        onPress={() => router.replace("/(main)/home")}
+        style={{
+          borderColor: "#2563eb",
+          borderWidth: 1.5,
+          borderRadius: 30,
+          paddingVertical: 16,
+          alignItems: "center",
+        }}
+      >
+        <Text style={{ color: "#2563eb", fontSize: 16, fontWeight: "600" }}>
+          Log In
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}

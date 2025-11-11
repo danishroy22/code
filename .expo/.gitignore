@@ -1,0 +1,11 @@
+# Node / Expo / RN
+node_modules/
+.expo/
+.expo-shared/
+dist/
+build/
+web-build/
+android/
+ios/
+*.log
+.DS_Store
