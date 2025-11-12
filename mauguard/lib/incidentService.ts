@@ -1,0 +1,230 @@
+import { supabase } from './supabase';
+import * as FileSystem from 'expo-file-system/legacy';
+
+export interface IncidentData {
+  title: string;
+  thumbnail?: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  userId?: string;
+}
+
+export interface Incident extends IncidentData {
+  id: string;
+  number_of_reports: number;
+  no_of_upvotes: number;
+  report_date: string;
+  upvoted?: boolean;
+}
+
+// Check if user has already upvoted an incident
+async function hasUserUpvoted(userId: string, incidentId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase
+      .from('incident_upvotes')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('incident_id', incidentId)
+      .single();
+
+    if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
+      console.error("Error checking upvote:", error);
+    }
+    return !!data;
+  } catch (err) {
+    console.error("Error in hasUserUpvoted:", err);
+    return false;
+  }
+}
+
+// Convert image URI to base64
+async function imageUriToBase64(uri: string): Promise<string> {
+  try {
+    const base64 = await FileSystem.readAsStringAsync(uri, {
+      encoding: 'base64',
+    });
+    return `data:image/jpeg;base64,${base64}`;
+  } catch (err) {
+    console.error("Error converting image to base64:", err);
+    return '';
+  }
+}
+
+// Get all incidents
+export async function getIncidents(userId?: string): Promise<Incident[]> {
+  try {
+    const { data, error } = await supabase
+      .from('incident')
+      .select('*')
+      .order('report_date', { ascending: false });
+
+    if (error) throw error;
+    
+    return await Promise.all((data || []).map(async incident => {
+      let upvoted = false;
+      if (userId) {
+        upvoted = await hasUserUpvoted(userId, incident.incident_id);
+      }
+      
+      return {
+        id: incident.incident_id,
+        title: incident.title,
+        thumbnail: incident.thumbnail,
+        address: incident.address,
+        latitude: incident.latitude,
+        longitude: incident.longitude,
+        number_of_reports: incident.number_of_reports,
+        no_of_upvotes: incident.no_of_upvotes,
+        report_date: incident.report_date,
+        upvoted,
+      };
+    }));
+  } catch (err) {
+    console.error("Error in getIncidents:", err);
+    throw err;
+  }
+}
+
+// Create a new incident
+export async function createIncident(incident: IncidentData): Promise<Incident> {
+  try {
+    console.log("Creating incident with data:", incident);
+    
+    // Convert image to base64 if it's a file URI
+    let thumbnailData = incident.thumbnail;
+    if (incident.thumbnail && incident.thumbnail.startsWith('file://')) {
+      console.log("Converting image to base64...");
+      thumbnailData = await imageUriToBase64(incident.thumbnail);
+    }
+    
+    const { data, error } = await supabase
+      .from('incident')
+      .insert([
+        {
+          title: incident.title,
+          thumbnail: thumbnailData,
+          address: incident.address,
+          latitude: incident.latitude,
+          longitude: incident.longitude,
+          number_of_reports: 1,
+          no_of_upvotes: 1,
+          report_date: new Date().toISOString(),
+          severity: 0,
+          status: 'new',
+        },
+      ])
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Supabase insert error:", error);
+      throw error;
+    }
+
+    console.log("Incident created successfully:", data);
+
+    // Auto-upvote if user provided
+    if (incident.userId) {
+      try {
+        await supabase
+          .from('incident_upvotes')
+          .insert([
+            {
+              user_id: incident.userId,
+              incident_id: data.incident_id,
+            }
+          ]);
+        console.log("Auto-upvote recorded for user");
+      } catch (upvoteErr) {
+        console.error("Error recording auto-upvote:", upvoteErr);
+        // Don't throw, the incident was created successfully
+      }
+    }
+
+    return {
+      id: data.incident_id,
+      title: data.title,
+      thumbnail: data.thumbnail,
+      address: data.address,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      number_of_reports: data.number_of_reports,
+      no_of_upvotes: data.no_of_upvotes,
+      report_date: data.report_date,
+      upvoted: !!incident.userId,
+    };
+  } catch (err) {
+    console.error("Error in createIncident:", err);
+    throw err;
+  }
+}
+
+// Upvote an incident
+export async function upvoteIncident(userId: string, incidentId: string): Promise<boolean> {
+  try {
+    // Check if user has already upvoted
+    const alreadyUpvoted = await hasUserUpvoted(userId, incidentId);
+    if (alreadyUpvoted) {
+      console.log("User has already upvoted this incident");
+      return false;
+    }
+
+    // Record the upvote in incident_upvotes table
+    const { error: upvoteError } = await supabase
+      .from('incident_upvotes')
+      .insert([
+        {
+          user_id: userId,
+          incident_id: incidentId,
+        },
+      ]);
+
+    if (upvoteError) throw upvoteError;
+
+    // Get current upvote count
+    const { data: incident, error: fetchError } = await supabase
+      .from('incident')
+      .select('no_of_upvotes')
+      .eq('incident_id', incidentId)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    // Increment upvote count
+    const { error: updateError } = await supabase
+      .from('incident')
+      .update({ no_of_upvotes: (incident?.no_of_upvotes || 0) + 1 })
+      .eq('incident_id', incidentId);
+
+    if (updateError) throw updateError;
+    
+    return true;
+  } catch (err) {
+    console.error("Error in upvoteIncident:", err);
+    throw err;
+  }
+}
+
+// Get single incident
+export async function getIncident(incidentId: string): Promise<Incident> {
+  const { data, error } = await supabase
+    .from('incident')
+    .select('*')
+    .eq('incident_id', incidentId)
+    .single();
+
+  if (error) throw error;
+  
+  return {
+    id: data.incident_id,
+    title: data.title,
+    thumbnail: data.thumbnail,
+    address: data.address,
+    latitude: data.latitude,
+    longitude: data.longitude,
+    number_of_reports: data.number_of_reports,
+    no_of_upvotes: data.no_of_upvotes,
+    report_date: data.report_date,
+  };
+}

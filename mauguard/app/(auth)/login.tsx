@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { supabase } from "../../lib/supabase"; // ✅ import client
+import { supabase } from "../../lib/supabase";
 
 export default function Login() {
   const router = useRouter();

@@ -6,7 +6,7 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
-  throw new Error('Missing Supabase environment variables. Check .env.local file.');
+  throw new Error('Missing Supabase environment variables. Check .env file.');
 }
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {

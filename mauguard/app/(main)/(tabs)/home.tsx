@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   SafeAreaView,
   ScrollView,
@@ -10,15 +10,19 @@ import {
   Dimensions,
   Platform,
   StatusBar,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import IncidentCard from "../../../components/IncidentCard";
+import { getIncidents, upvoteIncident, Incident as SupabaseIncident } from "../../../lib/incidentService";
+import { useAuth } from "../../../lib/AuthContext";
 
 const { width } = Dimensions.get("window");
 
 type Incident = {
-  id: number;
+  id: string;
   title: string;
   location: string;
   image: any;
@@ -28,42 +32,87 @@ type Incident = {
   age: string;
 };
 
-export default function Home() {
-  const [incidents, setIncidents] = useState<Incident[]>([
-    {
-      id: 1,
-      title: "Faulty Wire",
-      location: "Royal Rd, Ernest Florent",
-      image: require("../../../assets/images/faultywire.png"),
-      reports: 28,
-      upvotes: 208,
-      upvoted: false,
-      age: "1 day old",
-    },
-    {
-      id: 2,
-      title: "Leaky Pipe",
-      location: "Poupard Street, Paines Verte",
-      image: require("../../../assets/images/faultywire.png"),
-      reports: 21,
-      upvotes: 174,
-      upvoted: false,
-      age: "2 days old",
-    },
-  ]);
+function calculateAge(reportDate: string): string {
+  const now = new Date();
+  const date = new Date(reportDate);
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  const handleUpvote = (id: number) => {
-    setIncidents(prev =>
-      prev.map(item =>
-        item.id === id
-          ? { 
-              ...item, 
-              upvotes: item.upvoted ? item.upvotes - 1 : item.upvotes + 1, 
-              upvoted: !item.upvoted 
-            }
-          : item
-      )
-    );
+  if (diffDays === 0) return "Today";
+  if (diffDays === 1) return "1 day old";
+  return `${diffDays} days old`;
+}
+
+export default function Home() {
+  const auth = useAuth();
+  const { user } = auth;
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    console.log("Auth user updated:", user ? user.id : "NO USER");
+    loadIncidents();
+  }, [user?.id]);
+
+  const loadIncidents = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getIncidents(user?.id);
+      const transformed: Incident[] = data.map(incident => ({
+        id: incident.id,
+        title: incident.title,
+        location: incident.address,
+        image: incident.thumbnail 
+          ? { uri: incident.thumbnail }
+          : require("../../../assets/images/faultywire.png"),
+        reports: incident.number_of_reports,
+        upvotes: incident.no_of_upvotes,
+        upvoted: incident.upvoted || false,
+        age: calculateAge(incident.report_date),
+      }));
+      setIncidents(transformed);
+    } catch (err) {
+      console.error("Failed to load incidents:", err);
+      setError("Failed to load incidents");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpvote = async (id: string) => {
+    const incident = incidents.find(i => i.id === id);
+    
+    // If already upvoted, show message
+    if (incident?.upvoted) {
+      Alert.alert("Already Upvoted", "You have already upvoted this incident");
+      return;
+    }
+
+    // If no user yet, don't proceed silently
+    if (!user || !user.id) {
+      return;
+    }
+
+    try {
+      const success = await upvoteIncident(user.id, id);
+      if (success) {
+        setIncidents(prev =>
+          prev.map(item =>
+            item.id === id
+              ? { 
+                  ...item, 
+                  upvotes: item.upvotes + 1, 
+                  upvoted: true 
+                }
+              : item
+          )
+        );
+      }
+    } catch (err) {
+      console.error("Failed to upvote:", err);
+    }
   };
 
   return (
@@ -104,22 +153,49 @@ export default function Home() {
           </TouchableOpacity>
         </View>
 
+        {/* Loading state */}
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#2549FF" />
+            <Text style={styles.loadingText}>Loading incidents...</Text>
+          </View>
+        )}
+
+        {/* Error state */}
+        {error && (
+          <View style={styles.errorContainer}>
+            <Text style={styles.errorText}>{error}</Text>
+            <TouchableOpacity onPress={loadIncidents} style={styles.retryButton}>
+              <Text style={styles.retryText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Empty state */}
+        {!loading && !error && incidents.length === 0 && (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyText}>No incidents reported yet</Text>
+          </View>
+        )}
+
         {/* Cards */}
-        <View style={styles.cardsContainer}>
-          {incidents.map((incident) => (
-            <IncidentCard
-              key={incident.id}
-              title={incident.title}
-              location={incident.location}
-              image={incident.image}
-              reports={incident.reports}
-              upvotes={incident.upvotes}
-              upvoted={incident.upvoted}
-              age={incident.age}
-              onUpvote={() => handleUpvote(incident.id)}
-            />
-          ))}
-        </View>
+        {!loading && !error && incidents.length > 0 && (
+          <View style={styles.cardsContainer}>
+            {incidents.map((incident) => (
+              <IncidentCard
+                key={incident.id}
+                title={incident.title}
+                location={incident.location}
+                image={incident.image}
+                reports={incident.reports}
+                upvotes={incident.upvotes}
+                upvoted={incident.upvoted}
+                age={incident.age}
+                onUpvote={() => handleUpvote(incident.id)}
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -218,5 +294,52 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 16,
     marginTop: 16,
+  },
+  loadingContainer: {
+    marginTop: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontFamily: "Figtree-Medium",
+    fontSize: 14,
+    color: "#666666",
+  },
+  errorContainer: {
+    marginTop: 40,
+    marginHorizontal: 20,
+    padding: 16,
+    backgroundColor: "#FFE5E5",
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  errorText: {
+    fontFamily: "Figtree-Medium",
+    fontSize: 14,
+    color: "#D32F2F",
+    marginBottom: 12,
+  },
+  retryButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+    backgroundColor: "#D32F2F",
+    borderRadius: 8,
+  },
+  retryText: {
+    fontFamily: "Figtree-SemiBold",
+    fontSize: 12,
+    color: "#FFFFFF",
+  },
+  emptyContainer: {
+    marginTop: 60,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyText: {
+    fontFamily: "Figtree-Medium",
+    fontSize: 14,
+    color: "#999999",
   },
 });
