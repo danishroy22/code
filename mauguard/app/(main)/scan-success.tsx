@@ -8,7 +8,12 @@ import { Ionicons } from "@expo/vector-icons";
 export default function ScanSuccess() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { mode = "new", uri } = useLocalSearchParams<{ mode?: "new" | "updated"; uri: string }>();
+  const { mode = "new", uri, title = "Unknown", type = "Unknown Location" } = useLocalSearchParams<{ 
+    mode?: "new" | "updated"; 
+    uri: string;
+    title: string;
+    type: string;
+  }>();
 
   const isNew = mode === "new";
   const onShare = async () => {
@@ -33,12 +38,12 @@ export default function ScanSuccess() {
 
         {/* Incident card */}
         <IncidentCard
-          image={require("../../assets/images/faultywire.png")}
-          title="Faulty Wire"
-          age="1 day old"
-          location="Royal Rd, Ernest Florent"
-          reports={isNew ? 28 : 29}
-          upvotes={isNew ? 208 : 1}
+          image={uri ? { uri } : require("../../assets/images/faultywire.png")}
+          title={String(title)}
+          age="Just now"
+          location={String(type)}
+          reports={1}
+          upvotes={1}
           upvoted={true}
           onUpvote={() => {}}
         />

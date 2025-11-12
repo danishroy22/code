@@ -14,14 +14,33 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(false); // Set to false to prevent startup delays
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Only listen for auth changes, don't check session on startup
+    // Initialize auth state
+    const initializeAuth = async () => {
+      try {
+        // Get the current session
+        const { data: { session: currentSession } } = await supabase.auth.getSession();
+        console.log("Initial session check - user:", currentSession?.user?.id);
+        setSession(currentSession);
+        setUser(currentSession?.user || null);
+      } catch (error) {
+        console.error("Error initializing auth:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initializeAuth();
+
+    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        console.log("Auth state changed - user:", session?.user?.id);
         setSession(session);
         setUser(session?.user || null);
+        setLoading(false);
       }
     );
 
@@ -55,7 +74,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error("useAuth must be used within an AuthProvider");
+    // Return a default context instead of throwing
+    return {
+      session: null,
+      user: null,
+      loading: true,
+      signOut: async () => {},
+    };
   }
   return context;
 }

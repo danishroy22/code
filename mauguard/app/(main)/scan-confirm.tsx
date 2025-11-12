@@ -1,22 +1,68 @@
-import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import React, { useState } from "react";
+import { View, Text, StyleSheet, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import IncidentCard from "../../components/IncidentCard";
 import Button from "../../components/Button";
+import { createIncident } from "../../lib/incidentService";
+import { useAuth } from "../../lib/AuthContext";
 
 export default function ScanConfirm() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { uri, title, type, lat = "", lng = "" } = useLocalSearchParams<{
+  const { user } = useAuth();
+  const [loading, setLoading] = useState(false);
+  const { uri, title, type, lat = "0", lng = "0" } = useLocalSearchParams<{
     uri: string; title: string; type: string; lat?: string; lng?: string;
   }>();
 
-  const goYes = () => {
-    router.push({ pathname: "/(main)/scan-success", params: { mode: "updated", uri, title, type, lat, lng } });
+  const saveIncident = async () => {
+    if (!uri || !title || !type || !lat || !lng) {
+      Alert.alert("Error", "Missing required incident data");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      
+      // Save to Supabase
+      const latitude = parseFloat(lat);
+      const longitude = parseFloat(lng);
+      
+      if (isNaN(latitude) || isNaN(longitude)) {
+        Alert.alert("Error", "Invalid location coordinates");
+        return;
+      }
+
+      await createIncident({
+        title: title,
+        thumbnail: uri,
+        address: type,
+        latitude: latitude,
+        longitude: longitude,
+        userId: user?.id,
+      });
+
+      // Navigate to success screen
+      router.push({ 
+        pathname: "/(main)/scan-success", 
+        params: { mode: "saved", uri, title, type, lat, lng } 
+      });
+    } catch (error) {
+      console.error("Failed to save incident:", error);
+      Alert.alert("Error", "Failed to save incident. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
-  const goNo = () => {
-    router.push({ pathname: "/(main)/scan-success", params: { mode: "new", uri, title, type, lat, lng } });
+
+  const goYes = async () => {
+    await saveIncident();
+  };
+
+  const goNo = async () => {
+    // Save incident even if user says it doesn't match existing one
+    await saveIncident();
   };
 
   return (
@@ -51,16 +97,18 @@ export default function ScanConfirm() {
             variant="primary"
             onPress={goYes}
             style={styles.button}
+            disabled={loading}
           >
-            Yes, add my report
+            {loading ? "Saving..." : "Yes, add my report"}
           </Button>
 
           <Button
             variant="secondary"
             onPress={goNo}
             style={styles.button}
+            disabled={loading}
           >
-            No
+            {loading ? "Saving..." : "No"}
           </Button>
         </View>
       </View>

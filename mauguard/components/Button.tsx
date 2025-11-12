@@ -10,6 +10,7 @@ interface ButtonProps {
   children: string;
   style?: ViewStyle;
   textStyle?: TextStyle;
+  disabled?: boolean;
 }
 
 export default function Button({ 
@@ -17,7 +18,8 @@ export default function Button({
   onPress, 
   children,
   style,
-  textStyle 
+  textStyle,
+  disabled = false
 }: ButtonProps) {
   const buttonStyle = variant === 'primary' ? buttons.primary : buttons.secondary;
   const textTypography = variant === 'primary' ? typography.buttonPrimary : typography.buttonSecondary;
@@ -25,7 +27,8 @@ export default function Button({
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[buttonStyle, style]}
+      disabled={disabled}
+      style={[buttonStyle, style, disabled && { opacity: 0.6 }]}
       activeOpacity={0.8}
     >
       <Text style={[textTypography, textStyle]}>

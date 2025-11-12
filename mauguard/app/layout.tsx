@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { AuthProvider } from '../lib/AuthContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -26,24 +27,26 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        gestureEnabled: true,
-        gestureDirection: 'horizontal',
-        contentStyle: { backgroundColor: "#FFFFFF" }
-      }}
-    >
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen 
-        name="(auth)" 
-        options={{ 
-          headerShown: false,
-          presentation: 'card',
-          animation: 'slide_from_right',
-        }} 
-      />
-      <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-      <Stack.Screen name="(main)" options={{ headerShown: false }} />
-    </Stack>
+    <AuthProvider>
+      <Stack
+        screenOptions={{
+          gestureEnabled: true,
+          gestureDirection: 'horizontal',
+          contentStyle: { backgroundColor: "#FFFFFF" }
+        }}
+      >
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen 
+          name="(auth)" 
+          options={{ 
+            headerShown: false,
+            presentation: 'card',
+            animation: 'slide_from_right',
+          }} 
+        />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        <Stack.Screen name="(main)" options={{ headerShown: false }} />
+      </Stack>
+    </AuthProvider>
   );
 }
