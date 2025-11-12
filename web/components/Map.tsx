@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { mockIncidents, getSeverityColor } from '@/data/mockIncidents';
+import { supabase } from '@/lib/supabaseClient';
+import Supercluster from 'supercluster';
 
 // You need to set your MapBox access token here
 // Get one for free at https://www.mapbox.com/
@@ -13,13 +15,74 @@ export default function Map() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
+  const clusterRef = useRef<Supercluster | null>(null);
   const [mapLoaded, setMapLoaded] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [incidents, setIncidents] = useState<typeof mockIncidents>([]);
 
   // Ensure component only renders on client
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Try to fetch incidents from Supabase (client-side anon key expected)
+  useEffect(() => {
+    if (!mounted) return;
+
+    async function fetchIncidents() {
+      try {
+        console.log('Attempting to fetch incidents from Supabase...');
+        console.log('Supabase client configured:', !!supabase);
+        
+        // If supabase client wasn't configured, this will fail silently and we'll keep mockIncidents
+        // @ts-ignore
+        if (!supabase || !supabase.from) {
+          console.warn('Supabase client not configured - using mock data');
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from('incident')
+          .select('*')
+          .limit(100);
+
+        if (error) {
+          console.error('Supabase fetch error (incidents):', error);
+          return;
+        }
+
+        console.log('Fetched incidents from Supabase:', data?.length || 0, 'rows');
+
+        if (!data || data.length === 0) {
+          console.warn('No incidents found in database - using mock data');
+          return;
+        }
+
+        // Map DB rows to the shape used by the map markers
+        const rows = data.map((r: any) => ({
+          id: r.incident_id ?? r.id ?? 0,
+          type: r.type ?? 'unknown',
+          title: r.title ?? r.name ?? 'Incident',
+          severity: Number(r.severity) || 0,
+          // Mapbox expects [lng, lat]
+          coordinates: [Number(r.longitude ?? r.lng ?? r.lon ?? 0), Number(r.latitude ?? r.lat ?? 0)],
+          image: r.thumbnail ?? r.image ?? '',
+          location: r.address ?? r.location ?? '',
+          reportCount: Number(r.number_of_reports ?? r.no_of_reports ?? r.report_count ?? 0),
+          upvotes: Number(r.no_of_upvotes ?? r.no_of_upvotes ?? r.upvotes ?? 0),
+          age: r.report_date ? new Date(r.report_date).toLocaleString() : 'Unknown',
+          status: r.status ?? 'reported'
+        }));
+
+        console.log('Mapped incidents:', rows);
+        setIncidents(rows);
+      } catch (err) {
+        console.error('Error fetching incidents from Supabase:', err);
+      }
+    }
+
+    fetchIncidents();
+  }, [mounted]);
 
   // Create custom popup content
   const createPopupContent = (incident: typeof mockIncidents[0]) => {
@@ -110,8 +173,9 @@ export default function Map() {
     `;
   };
 
+  // Initialize map once
   useEffect(() => {
-    if (map.current || !mounted) return; // Initialize map only once and only on client
+    if (map.current || !mounted) return;
     
     if (mapContainer.current) {
       map.current = new mapboxgl.Map({
@@ -125,48 +189,145 @@ export default function Map() {
       // Add navigation controls (zoom buttons)
       map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
 
-      // Wait for map to load before adding markers
       map.current.on('load', () => {
         setMapLoaded(true);
-        
-        // Add markers for each incident
-        mockIncidents.forEach((incident) => {
-          // Get marker color based on severity
-          const markerColor = getSeverityColor(incident.severity);
+      });
+    }
+
+    return () => {
+      if (map.current) {
+        map.current.remove();
+        map.current = null;
+      }
+    };
+  }, [mounted]);
+
+  // Update markers whenever incidents change
+  useEffect(() => {
+    if (!mapLoaded || !map.current || incidents.length === 0) return;
+
+    // Initialize supercluster
+    const cluster = new Supercluster({
+      radius: 60,
+      maxZoom: 16,
+    });
+
+    // Convert incidents to GeoJSON features
+    const points = incidents.map((incident) => ({
+      type: 'Feature' as const,
+      properties: { incident },
+      geometry: {
+        type: 'Point' as const,
+        coordinates: incident.coordinates,
+      },
+    }));
+
+    cluster.load(points);
+    clusterRef.current = cluster;
+
+    const updateMarkers = () => {
+      if (!map.current || !clusterRef.current) return;
+
+      const bounds = map.current.getBounds();
+      if (!bounds) return;
+      
+      const bbox: [number, number, number, number] = [
+        bounds.getWest(),
+        bounds.getSouth(),
+        bounds.getEast(),
+        bounds.getNorth(),
+      ];
+      const zoom = Math.floor(map.current.getZoom());
+
+      // Get clusters and points for current view
+      const clusters = clusterRef.current.getClusters(bbox, zoom);
+
+      // Clear existing markers
+      markersRef.current.forEach((marker) => marker.remove());
+      markersRef.current = [];
+
+      clusters.forEach((cluster) => {
+        const [lng, lat] = cluster.geometry.coordinates;
+        const properties = cluster.properties;
+
+        if (properties.cluster) {
+          // This is a cluster
+          const count = properties.point_count;
           
-          // Create popup
+          // Create cluster marker
+          const el = document.createElement('div');
+          el.className = 'cluster-marker';
+          el.style.width = '50px';
+          el.style.height = '50px';
+          el.style.borderRadius = '50%';
+          el.style.backgroundColor = '#FF6B6B';
+          el.style.color = 'white';
+          el.style.display = 'flex';
+          el.style.alignItems = 'center';
+          el.style.justifyContent = 'center';
+          el.style.fontSize = '16px';
+          el.style.fontWeight = 'bold';
+          el.style.cursor = 'pointer';
+          el.style.border = '3px solid white';
+          el.style.boxShadow = '0 2px 8px rgba(0,0,0,0.3)';
+          el.textContent = count.toString();
+
+          const marker = new mapboxgl.Marker({ element: el })
+            .setLngLat([lng, lat])
+            .addTo(map.current!);
+
+          // Zoom in on cluster click
+          el.addEventListener('click', () => {
+            const expansionZoom = clusterRef.current!.getClusterExpansionZoom(properties.cluster_id);
+            map.current!.flyTo({
+              center: [lng, lat],
+              zoom: expansionZoom,
+            });
+          });
+
+          markersRef.current.push(marker);
+        } else {
+          // This is a single point
+          const incident = properties.incident;
+          const markerColor = getSeverityColor(incident.severity);
+
           const popup = new mapboxgl.Popup({
             offset: 25,
             closeButton: true,
             closeOnClick: false,
             maxWidth: 'none',
-            className: 'incident-popup-container'
+            className: 'incident-popup-container',
           }).setHTML(createPopupContent(incident));
-          
-          // Create marker using default MapBox marker with custom color
+
           const marker = new mapboxgl.Marker({
             color: markerColor,
-            scale: 1.0
+            scale: 1.0,
           })
-            .setLngLat(incident.coordinates)
+            .setLngLat([lng, lat])
             .setPopup(popup)
             .addTo(map.current!);
-          
+
           markersRef.current.push(marker);
-        });
+        }
       });
-    }
+    };
+
+    // Update markers on load
+    updateMarkers();
+
+    // Update markers when map moves or zooms
+    map.current.on('moveend', updateMarkers);
+    map.current.on('zoomend', updateMarkers);
 
     return () => {
-      // Clean up markers
-      markersRef.current.forEach(marker => marker.remove());
+      markersRef.current.forEach((marker) => marker.remove());
       markersRef.current = [];
-      
       if (map.current) {
-        map.current.remove();
+        map.current.off('moveend', updateMarkers);
+        map.current.off('zoomend', updateMarkers);
       }
     };
-  }, [mounted]);
+  }, [mapLoaded, incidents]);
 
   return (
     <>
