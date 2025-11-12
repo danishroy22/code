@@ -3,7 +3,7 @@ import { Tabs } from "expo-router";
 import { View, Text, Image, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const ACTIVE = "#2549FF";
+const ACTIVE = "#2B3150";
 const INACTIVE = "#111111";
 
 const TabIcon = ({ name, focused, iconSource }: { name: string; focused: boolean; iconSource: any }) => (

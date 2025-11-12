@@ -107,7 +107,7 @@ export default function Splash() {
       
       {/* Loading indicator */}
       {!isReady && (
-        <ActivityIndicator size="large" color="#2563eb" />
+        <ActivityIndicator size="large" color="#2B3150" />
       )}
       
       </View>

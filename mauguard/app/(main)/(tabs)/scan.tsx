@@ -78,7 +78,7 @@ const TAB_BAR_HEIGHT = 84;
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   primary: {
-    backgroundColor: "#2563eb", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 28,
+    backgroundColor: "#2B3150", paddingHorizontal: 18, paddingVertical: 12, borderRadius: 28,
   },
   primaryText: { color: "#fff", fontWeight: "600" },
   shutterWrap: {

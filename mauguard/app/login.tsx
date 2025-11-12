@@ -108,14 +108,14 @@ export default function Login() {
       <TouchableOpacity
         onPress={() => router.replace("/(main)/home")}
         style={{
-          borderColor: "#2563eb",
+          borderColor: "#2B3150",
           borderWidth: 1.5,
           borderRadius: 30,
           paddingVertical: 16,
           alignItems: "center",
         }}
       >
-        <Text style={{ color: "#2563eb", fontSize: 16, fontWeight: "600" }}>
+        <Text style={{ color: "#2B3150", fontSize: 16, fontWeight: "600" }}>
           Log In
         </Text>
       </TouchableOpacity>

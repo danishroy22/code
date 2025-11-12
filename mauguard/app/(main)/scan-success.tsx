@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 4,
-    backgroundColor: "#2549FF",
+    backgroundColor: "#2B3150",
     paddingVertical: 12,
     paddingHorizontal: 10,
     borderRadius: 99,

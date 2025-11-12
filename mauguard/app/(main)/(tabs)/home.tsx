@@ -139,7 +139,7 @@ export default function Home() {
         {/* HERO HEADER */}
         <View style={styles.headerWrap}>
           <LinearGradient
-            colors={["rgba(0, 0, 0, 0)", "rgba(0, 140, 255, 0.48)"]}
+            colors={["rgba(0, 0, 0, 0)", "rgba(43, 49, 80, 0.48)"]}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={styles.headerGradient}
@@ -170,7 +170,7 @@ export default function Home() {
         {/* Loading state */}
         {loading && (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#2549FF" />
+            <ActivityIndicator size="large" color="#2B3150" />
             <Text style={styles.loadingText}>Loading incidents...</Text>
           </View>
         )}
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
     position: "relative",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#2549FF",
+    backgroundColor: "#2B3150",
   },
   headerGradient: {
     ...StyleSheet.absoluteFillObject,

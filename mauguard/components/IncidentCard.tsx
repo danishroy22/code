@@ -79,7 +79,7 @@ export default function IncidentCard({
           style={[styles.upvoteButton, !upvoted && styles.upvoteButtonInactive]}
         >
           <View style={styles.upvoteIconContainer}>
-            <Ionicons name="arrow-up" size={20} color={upvoted ? "#FFFFFF" : "#2549FF"} />
+            <Ionicons name="arrow-up" size={20} color={upvoted ? "#FFFFFF" : "#2B3150"} />
           </View>
           <AnimatedNumber 
             value={upvotes} 
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.42,
   },
   upvoteButton: {
-    backgroundColor: "#2549FF",
+    backgroundColor: "#2B3150",
     borderRadius: 8,
     padding: 8,
     alignItems: "center",
@@ -190,6 +190,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   upvoteCountInactive: {
-    color: "#2549FF",
+    color: "#2B3150",
   },
 });
