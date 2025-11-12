@@ -31,7 +31,10 @@ export default function Signup() {
       email,
       password,
       options: {
-        data: { name },
+        data: { 
+          display_name: name,
+          name: name // Keep both for compatibility
+        },
         emailRedirectTo: undefined,
       },
     });

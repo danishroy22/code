@@ -3,6 +3,7 @@ import { View, Image, Text, StatusBar, SafeAreaView, ActivityIndicator } from "r
 import { useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { Asset } from "expo-asset";
+import { useAuth } from "../lib/AuthContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,7 +31,10 @@ async function cacheImages(images: any[]) {
 
 export default function Splash() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [isReady, setIsReady] = useState(false);
+
+  console.log("Splash - isReady:", isReady, "authLoading:", authLoading, "user:", user ? "exists" : "null");
 
   useEffect(() => {
     async function loadResourcesAndNavigate() {
@@ -44,18 +48,41 @@ export default function Splash() {
         // Small delay to show the splash
         await new Promise((resolve) => setTimeout(resolve, 1000));
         
-        // Hide splash and navigate
+        // Hide splash
         await SplashScreen.hideAsync();
-        router.replace("/onboarding/step1");
       } catch (error) {
         console.warn("Error loading assets:", error);
-        // Still navigate even if preloading fails
         await SplashScreen.hideAsync();
-        router.replace("/onboarding/step1");
       }
     }
 
     loadResourcesAndNavigate();
+  }, []);
+
+  // Navigate based on auth state once ready
+  useEffect(() => {
+    if (isReady && !authLoading) {
+      console.log("Navigating... User:", user ? "logged in" : "not logged in");
+      if (user) {
+        // User is logged in, go to main app
+        router.replace("/(main)/(tabs)/home");
+      } else {
+        // No user, go to onboarding
+        router.replace("/onboarding/step1");
+      }
+    }
+  }, [isReady, authLoading, user]);
+
+  // Fallback timeout - navigate after 3 seconds regardless
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      if (!isReady || authLoading) {
+        console.log("Timeout reached, forcing navigation");
+        router.replace("/onboarding/step1");
+      }
+    }, 3000);
+
+    return () => clearTimeout(timeout);
   }, []);
 
   return (

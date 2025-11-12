@@ -64,8 +64,8 @@ export default function Map() {
           type: r.type ?? 'unknown',
           title: r.title ?? r.name ?? 'Incident',
           severity: Number(r.severity) || 0,
-          // Mapbox expects [lng, lat]
-          coordinates: [Number(r.longitude ?? r.lng ?? r.lon ?? 0), Number(r.latitude ?? r.lat ?? 0)],
+          // Mapbox expects [lng, lat] as a tuple
+          coordinates: [Number(r.longitude ?? r.lng ?? r.lon ?? 0), Number(r.latitude ?? r.lat ?? 0)] as [number, number],
           image: r.thumbnail ?? r.image ?? '',
           location: r.address ?? r.location ?? '',
           reportCount: Number(r.number_of_reports ?? r.no_of_reports ?? r.report_count ?? 0),

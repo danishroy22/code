@@ -23,6 +23,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Get the current session
         const { data: { session: currentSession } } = await supabase.auth.getSession();
         console.log("Initial session check - user:", currentSession?.user?.id);
+        console.log("User metadata:", currentSession?.user?.user_metadata);
         setSession(currentSession);
         setUser(currentSession?.user || null);
       } catch (error) {
@@ -38,6 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         console.log("Auth state changed - user:", session?.user?.id);
+        console.log("User metadata:", session?.user?.user_metadata);
         setSession(session);
         setUser(session?.user || null);
         setLoading(false);

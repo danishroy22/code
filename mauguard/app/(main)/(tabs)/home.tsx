@@ -50,6 +50,20 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Get display name from user metadata or email
+  const displayName = user?.user_metadata?.display_name 
+    || user?.user_metadata?.full_name 
+    || user?.user_metadata?.name
+    || user?.email?.split('@')[0] 
+    || 'User';
+
+  // Debug logging
+  useEffect(() => {
+    console.log("User object in home:", user);
+    console.log("User metadata:", user?.user_metadata);
+    console.log("Display name resolved to:", displayName);
+  }, [user]);
+
   useEffect(() => {
     console.log("Auth user updated:", user ? user.id : "NO USER");
     loadIncidents();
@@ -137,7 +151,7 @@ export default function Home() {
             style={styles.headerLogoPattern}
           />
           <View style={styles.headerContent}>
-            <Text style={styles.headerTitle}>Welcome, Vamkesh</Text>
+            <Text style={styles.headerTitle}>Welcome, {displayName}</Text>
             <Text style={styles.headerSubtitle}>
               Help out by upvoting incidents below.
             </Text>
