@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 import * as FileSystem from 'expo-file-system/legacy';
 import { calculatePriority } from './priorityCalculator';
+import { calculateTimeWeight } from './timeWeight';
+import { calculateEquityBoost } from './equityBoost';
 
 export interface IncidentData {
   title: string;
@@ -123,6 +125,33 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       thumbnailData = await imageUriToBase64(incident.thumbnail);
     }
     
+    const reportDate = new Date().toISOString();
+    const timeWeight = calculateTimeWeight(reportDate); // 0 for new incidents
+    const equityBoost = calculateEquityBoost(incident.latitude, incident.longitude);
+    
+    console.log(`⏱️ Time Weight: ${timeWeight} weeks`);
+    console.log(`⚖️ Equity Boost: ${equityBoost}/10`);
+    
+    // Log the exact payload being sent to Supabase
+    const incidentPayload = {
+      title: incident.title,
+      thumbnail: thumbnailData ? `[BASE64_IMAGE_${thumbnailData.length}_BYTES]` : null,
+      address: incident.address,
+      latitude: incident.latitude,
+      longitude: incident.longitude,
+      number_of_reports: 1,
+      no_of_upvotes: 1,
+      report_date: reportDate,
+      severity: incident.severity_ai || 0,
+      location_importance: incident.location_importance || 0,
+      time_weight: timeWeight,
+      equity_boost: equityBoost,
+      status: 'new',
+    };
+    
+    console.log("📤 SUPABASE PAYLOAD:");
+    console.log(JSON.stringify(incidentPayload, null, 2));
+    
     const { data, error } = await supabase
       .from('incident')
       .insert([
@@ -134,9 +163,11 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           longitude: incident.longitude,
           number_of_reports: 1,
           no_of_upvotes: 1,
-          report_date: new Date().toISOString(),
+          report_date: reportDate,
           severity: incident.severity_ai || 0,
           location_importance: incident.location_importance || 0,
+          time_weight: Number(timeWeight),
+          equity_boost: Number(equityBoost),
           status: 'new',
         },
       ])
@@ -145,10 +176,13 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
 
     if (error) {
       console.error("Supabase insert error:", error);
+      console.error("Error details:", error.message, error.details, error.hint);
       throw error;
     }
 
     console.log("Incident created successfully:", data);
+    console.log("Saved time_weight:", data.time_weight);
+    console.log("Saved equity_boost:", data.equity_boost);
 
     // Calculate initial priority
     const priority = calculatePriority({
