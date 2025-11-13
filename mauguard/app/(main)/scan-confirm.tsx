@@ -12,8 +12,8 @@ export default function ScanConfirm() {
   const router = useRouter();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
-  const { uri, title, type, lat = "0", lng = "0" } = useLocalSearchParams<{
-    uri: string; title: string; type: string; lat?: string; lng?: string;
+  const { uri, title, type, lat = "0", lng = "0", severity = "0" } = useLocalSearchParams<{
+    uri: string; title: string; type: string; lat?: string; lng?: string; severity?: string;
   }>();
 
   const saveIncident = async () => {
@@ -41,6 +41,7 @@ export default function ScanConfirm() {
         latitude: latitude,
         longitude: longitude,
         userId: user?.id,
+        severity_ai: parseInt(severity || "0"),
       });
 
       // Navigate to success screen

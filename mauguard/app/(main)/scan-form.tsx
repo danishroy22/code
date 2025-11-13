@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { View, Text, Image, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
+import * as FileSystem from 'expo-file-system/legacy';
 import { useLocalSearchParams, router } from "expo-router";
 import Button from "../../components/Button";
 
@@ -44,20 +45,63 @@ export default function ScanForm() {
   const onSubmit = async () => {
     if (!canSubmit || busy) return;
     setBusy(true);
-    // TODO: push to backend
-    setTimeout(() => {
+    
+    try {
+      // Read image as base64
+      let severityAi = 0;
+      let severityDescription = "";
+      
+      if (params.uri) {
+        const base64Image = await FileSystem.readAsStringAsync(params.uri as string, {
+          encoding: 'base64',
+        });
+        
+        // Send to CLIP API for severity analysis
+        try {
+          const response = await fetch('http://192.168.100.152:5000/analyze-severity', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              image: base64Image,
+              category: category,
+            }),
+          });
+          
+          if (response.ok) {
+            const result = await response.json();
+            severityAi = result.severity_ai;
+            severityDescription = result.description;
+            console.log(`📊 Severity: ${severityAi}/5 (${Math.round(result.confidence * 100)}%)`);
+            console.log(`📝 Description: ${severityDescription}`);
+          } else {
+            console.warn('Failed to get severity from CLIP API:', response.status);
+          }
+        } catch (apiError) {
+          console.warn('CLIP API error (continuing without severity):', apiError);
+        }
+      }
+      
+      // Navigate to confirm screen with severity
+      setTimeout(() => {
+        setBusy(false);
+        router.push({
+          pathname: "/(main)/scan-confirm",
+          params: {
+            uri: params.uri,
+            title,
+            type: category,
+            lat: coords?.latitude.toString(),
+            lng: coords?.longitude.toString(),
+            severity: severityAi.toString(),
+          },
+        });
+      }, 600);
+    } catch (error) {
+      console.error('Error in onSubmit:', error);
       setBusy(false);
-      router.push({
-        pathname: "/(main)/scan-confirm",
-        params: {
-          uri: params.uri,
-          title,
-          type: category,
-          lat: coords?.latitude.toString(),
-          lng: coords?.longitude.toString(),
-        },
-      });
-    }, 600);
+    }
   };
 
   return (
