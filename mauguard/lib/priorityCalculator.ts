@@ -2,28 +2,33 @@
  * MauGuard Priority Calculation Engine
  * 
  * Calculates incident priority based on:
- * - Severity (40-50%)
- * - Report Density (15-20%)
- * - Location Context (10-15%)
- * - Time Factor (10-15%)
- * - Equity/Regional Balance (10-15%)
+ * - Severity (40%): AI-generated severity score (1-5 normalized to 1-10)
+ * - Location Importance (30%): Hospital proximity (1-10 scale)
+ * - Time Weight (15%): Incident age in weeks (1-10+ scale)
+ * - Equity Boost (15%): Regional density inverse (1-10 scale)
+ * 
+ * Formula: priority_score = (severity × 0.40) + (location_importance × 0.30) + (time_weight × 0.15) + (equity_boost × 0.15)
+ * Result: 0-10 scale
  */
 
 export interface PriorityInputs {
-  severity: number; // 1-10 from AI model
-  reportCount: number; // Number of reports/upvotes
-  latitude: number;
-  longitude: number;
-  reportDate: string | Date;
+  severity?: number; // 1-5 from AI model (will be normalized to 1-10)
+  severity_ai?: number; // Alternative name for severity (1-5)
+  location_importance?: number; // 1-10 from hospital proximity
+  time_weight?: number; // 1+ from weeks active
+  equity_boost?: number; // 1-10 from regional density
+  reportCount?: number; // Number of reports/upvotes (legacy)
+  latitude?: number; // Legacy
+  longitude?: number; // Legacy
+  reportDate?: string | Date; // Legacy
   incidentType?: 'pothole' | 'leak' | 'cable';
 }
 
 export interface PriorityResult {
   priorityScore: number; // 0-10 final score
   priorityLevel: 'Low' | 'Medium' | 'High';
-  breakdown: {
+  breakdown?: {
     severityContribution: number;
-    reportDensityContribution: number;
     locationContribution: number;
     timeContribution: number;
     equityContribution: number;
@@ -152,44 +157,52 @@ function getEquityBoost(reportCount: number, density: number): number {
 }
 
 /**
- * Main priority calculation function
+ * Main priority calculation function using direct metrics
+ * 
+ * Formula:
+ * priority_score = (severity_norm × 0.40) + (location_importance × 0.30) + (time_weight × 0.15) + (equity_boost × 0.15)
+ * 
+ * Where:
+ * - severity_norm: AI severity (1-5) normalized to 1-10 scale by multiplying by 2
+ * - location_importance: Hospital proximity score (1-10)
+ * - time_weight: Weeks active (1+, normalized to 1-10 scale)
+ * - equity_boost: Regional density inverse (1-10)
  */
 export function calculatePriority(inputs: PriorityInputs): PriorityResult {
-  // 1. Severity contribution (40-50% weight)
-  const severityWeight = 0.5;
-  const severityContribution = inputs.severity * severityWeight;
-
-  // 2. Report density contribution (15-20% weight)
-  const reportDensityWeight = 0.2;
-  const reportDensityScore = getReportDensityScore(inputs.reportCount);
-  const reportDensityContribution = reportDensityScore * reportDensityWeight;
-
-  // 3. Location importance (10-15% weight)
-  const locationWeight = 0.15;
-  const locationData = getLocationImportance(inputs.latitude, inputs.longitude);
-  const locationContribution = locationData.weight * 10 * locationWeight;
-
-  // 4. Time factor (10-15% weight)
-  const timeWeight = 0.1;
-  const timeFactor = getTimeWeight(inputs.reportDate);
-  const timeContribution = timeFactor * 10 * timeWeight;
-
-  // 5. Equity/Regional balance (10-15% weight)
-  const equityWeight = 0.05;
-  const equityScore = getEquityBoost(inputs.reportCount, locationData.density);
-  const equityContribution = equityScore * equityWeight;
-
+  // Get severity (AI model returns 1-5, normalize to 1-10)
+  const severity_ai = inputs.severity_ai || inputs.severity || 0;
+  const severityNormalized = Math.min(severity_ai * 2, 10); // 1-5 → 2-10 scale
+  
+  // Get location importance (1-10 scale, default 5 for unknown)
+  const location_importance = inputs.location_importance || 5;
+  
+  // Get time weight (1+ scale, cap at 10)
+  const time_weight = Math.min(inputs.time_weight || 1, 10);
+  
+  // Get equity boost (1-10 scale, default 5 for unknown)
+  const equity_boost = inputs.equity_boost || 5;
+  
+  // Calculate contributions with weights
+  const severityWeight = 0.40;
+  const locationWeight = 0.30;
+  const timeWeight = 0.15;
+  const equityWeight = 0.15;
+  
+  const severityContribution = severityNormalized * severityWeight;
+  const locationContribution = location_importance * locationWeight;
+  const timeContribution = time_weight * timeWeight;
+  const equityContribution = equity_boost * equityWeight;
+  
   // Calculate final priority score (0-10 scale)
   const priorityScore = Math.min(
     severityContribution +
-    reportDensityContribution +
     locationContribution +
     timeContribution +
     equityContribution,
     10
   );
 
-  // Determine priority level
+  // Determine priority level based on score
   let priorityLevel: 'Low' | 'Medium' | 'High';
   if (priorityScore >= 7.0) {
     priorityLevel = 'High';
@@ -199,12 +212,25 @@ export function calculatePriority(inputs: PriorityInputs): PriorityResult {
     priorityLevel = 'Low';
   }
 
+  console.log(`📊 Priority Calculation:`, {
+    severity_ai: severity_ai,
+    severity_normalized: severityNormalized,
+    location_importance: location_importance,
+    time_weight: time_weight,
+    equity_boost: equity_boost,
+    severityContribution: Number(severityContribution.toFixed(2)),
+    locationContribution: Number(locationContribution.toFixed(2)),
+    timeContribution: Number(timeContribution.toFixed(2)),
+    equityContribution: Number(equityContribution.toFixed(2)),
+    priorityScore: Number(priorityScore.toFixed(2)),
+    priorityLevel: priorityLevel,
+  });
+
   return {
     priorityScore: Number(priorityScore.toFixed(2)),
     priorityLevel,
     breakdown: {
       severityContribution: Number(severityContribution.toFixed(2)),
-      reportDensityContribution: Number(reportDensityContribution.toFixed(2)),
       locationContribution: Number(locationContribution.toFixed(2)),
       timeContribution: Number(timeContribution.toFixed(2)),
       equityContribution: Number(equityContribution.toFixed(2)),
