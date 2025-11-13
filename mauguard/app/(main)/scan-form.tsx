@@ -65,7 +65,6 @@ export default function ScanForm() {
             },
             body: JSON.stringify({
               image: base64Image,
-              category: category,
             }),
           });
           

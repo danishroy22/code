@@ -20,38 +20,26 @@ print(f"Loading CLIP model on {device}...")
 model, preprocess = clip.load("ViT-B/32", device=device)
 print("✓ CLIP model loaded successfully!")
 
-# Category-specific prompts and severity mapping
-CATEGORY_PROMPTS = {
-    "Pothole": {
-        "prompts": [
-            "A perfectly intact road surface",
-            "A small pothole with minor damage",
-            "A medium pothole with moderate damage",
-            "A large pothole with significant damage",
-            "A severe pothole with critical damage"
-        ],
-        "severity_map": [1, 2, 3, 4, 5]
-    },
-    "Water": {
-        "prompts": [
-            "A dry, working water system",
-            "A minor water leak",
-            "A moderate water leak with some flooding",
-            "A major water leak with significant flooding",
-            "A critical water leak with severe flooding"
-        ],
-        "severity_map": [1, 2, 3, 4, 5]
-    },
-    "Electricity": {
-        "prompts": [
-            "A safe, working electrical system",
-            "A minor electrical issue",
-            "A moderate electrical hazard",
-            "A major electrical hazard",
-            "A critical electrical hazard with exposed wires"
-        ],
-        "severity_map": [1, 2, 3, 4, 5]
-    }
+# All prompts with severity mapping
+PROMPTS = [
+    "Clogged Drain",
+    "Damaged Water Pipe",
+    "Broken Streetlight Pole",
+    "Fallen Electrical Wire",
+    "Pothole",
+    "Road Crack",
+    "Littering",
+]
+
+# Severity scores for each issue (1=low, 5=critical)
+SEVERITY_MAP = {
+    "Clogged Drain": 3,
+    "Damaged Water Pipe": 3,
+    "Broken Streetlight Pole": 1,
+    "Fallen Electrical Wire": 5,
+    "Pothole": 3,
+    "Road Crack": 1,
+    "Littering": 3,
 }
 
 @app.route('/health', methods=['GET'])
@@ -69,16 +57,14 @@ def analyze_severity():
     """
     try:
         data = request.get_json()
+        print(f"📝 Request received. Data keys: {list(data.keys()) if data else 'None'}")
         
-        if not data or 'image' not in data or 'category' not in data:
-            return jsonify({"error": "Missing 'image' or 'category' field"}), 400
+        if not data or 'image' not in data:
+            print(f"❌ Error: Missing 'image' field")
+            return jsonify({"error": "Missing 'image' field"}), 400
         
         image_base64 = data['image']
-        category = data['category']
-        
-        # Validate category
-        if category not in CATEGORY_PROMPTS:
-            return jsonify({"error": f"Invalid category. Must be one of: {list(CATEGORY_PROMPTS.keys())}"}), 400
+        print(f"✓ Image size: {len(image_base64)} bytes")
         
         # Decode base64 image
         if image_base64.startswith('data:image'):
@@ -86,18 +72,15 @@ def analyze_severity():
         
         image_data = base64.b64decode(image_base64)
         image = Image.open(io.BytesIO(image_data)).convert("RGB")
+        print(f"✓ Image decoded: {image.size}")
         
         # Preprocess image
         image_input = preprocess(image).unsqueeze(0).to(device)
         
-        # Get prompts for category
-        prompts_list = CATEGORY_PROMPTS[category]["prompts"]
-        severity_map = CATEGORY_PROMPTS[category]["severity_map"]
-        
         # Encode image and text
         with torch.no_grad():
             image_features = model.encode_image(image_input)
-            text_features = model.encode_text(clip.tokenize(prompts_list).to(device))
+            text_features = model.encode_text(clip.tokenize(PROMPTS).to(device))
         
         # Normalize features
         image_features /= image_features.norm(dim=-1, keepdim=True)
@@ -110,18 +93,22 @@ def analyze_severity():
         values, indices = similarity[0].topk(1)
         top_idx = indices[0].item()
         confidence = values[0].item()
-        severity = severity_map[top_idx]
-        description = prompts_list[top_idx]
+        top_prompt = PROMPTS[top_idx]
+        severity = SEVERITY_MAP[top_prompt]
+        
+        print(f"✅ {top_prompt} (Severity: {severity}/5, Confidence: {confidence:.1%})")
         
         return jsonify({
             "severity_ai": severity,
             "confidence": round(confidence, 3),
-            "description": description,
-            "category": category
+            "description": top_prompt,
+            "category": top_prompt
         }), 200
     
     except Exception as e:
-        print(f"Error in analyze_severity: {str(e)}")
+        print(f"❌ Error: {str(e)}")
+        import traceback
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 @app.route('/analyze-batch', methods=['POST'])
@@ -130,8 +117,8 @@ def analyze_batch():
     Analyze multiple images
     Expected JSON: {
         "images": [
-            {"image": "base64_1", "category": "Pothole"},
-            {"image": "base64_2", "category": "Water"}
+            {"image": "base64_1"},
+            {"image": "base64_2"}
         ]
     }
     """
@@ -145,17 +132,12 @@ def analyze_batch():
         results = []
         
         for img_data in images_list:
-            if 'image' not in img_data or 'category' not in img_data:
-                results.append({"error": "Missing 'image' or 'category' in item"})
+            if 'image' not in img_data:
+                results.append({"error": "Missing 'image' in item"})
                 continue
             
             try:
                 image_base64 = img_data['image']
-                category = img_data['category']
-                
-                if category not in CATEGORY_PROMPTS:
-                    results.append({"error": f"Invalid category: {category}"})
-                    continue
                 
                 # Decode and process
                 if image_base64.startswith('data:image'):
@@ -165,12 +147,9 @@ def analyze_batch():
                 image = Image.open(io.BytesIO(image_data)).convert("RGB")
                 image_input = preprocess(image).unsqueeze(0).to(device)
                 
-                prompts_list = CATEGORY_PROMPTS[category]["prompts"]
-                severity_map = CATEGORY_PROMPTS[category]["severity_map"]
-                
                 with torch.no_grad():
                     image_features = model.encode_image(image_input)
-                    text_features = model.encode_text(clip.tokenize(prompts_list).to(device))
+                    text_features = model.encode_text(clip.tokenize(PROMPTS).to(device))
                 
                 image_features /= image_features.norm(dim=-1, keepdim=True)
                 text_features /= text_features.norm(dim=-1, keepdim=True)
@@ -179,14 +158,14 @@ def analyze_batch():
                 values, indices = similarity[0].topk(1)
                 top_idx = indices[0].item()
                 confidence = values[0].item()
-                severity = severity_map[top_idx]
-                description = prompts_list[top_idx]
+                top_prompt = PROMPTS[top_idx]
+                severity = SEVERITY_MAP[top_prompt]
                 
                 results.append({
                     "severity_ai": severity,
                     "confidence": round(confidence, 3),
-                    "description": description,
-                    "category": category
+                    "description": top_prompt,
+                    "category": top_prompt
                 })
             except Exception as e:
                 results.append({"error": str(e)})
