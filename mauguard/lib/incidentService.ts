@@ -10,6 +10,7 @@ export interface IncidentData {
   longitude: number;
   userId?: string;
   severity_ai?: number;
+  location_importance?: number;
 }
 
 export interface Incident extends IncidentData {
@@ -135,6 +136,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           no_of_upvotes: 1,
           report_date: new Date().toISOString(),
           severity: incident.severity_ai || 0,
+          location_importance: incident.location_importance || 0,
           status: 'new',
         },
       ])

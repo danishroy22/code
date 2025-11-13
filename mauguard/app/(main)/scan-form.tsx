@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import * as FileSystem from 'expo-file-system/legacy';
 import { useLocalSearchParams, router } from "expo-router";
 import Button from "../../components/Button";
+import { calculateLocationImportance } from "../../lib/hospitalProximity";
 
 type Category = "Pothole" | "Water" | "Electricity" | null;
 
@@ -50,6 +51,7 @@ export default function ScanForm() {
       // Read image as base64
       let severityAi = 0;
       let severityDescription = "";
+      let locationImportance = 5;
       
       if (params.uri) {
         const base64Image = await FileSystem.readAsStringAsync(params.uri as string, {
@@ -82,7 +84,17 @@ export default function ScanForm() {
         }
       }
       
-      // Navigate to confirm screen with severity
+      // Calculate hospital proximity score
+      if (coords) {
+        try {
+          locationImportance = await calculateLocationImportance(coords.latitude, coords.longitude);
+        } catch (error) {
+          console.warn('Error calculating location importance:', error);
+          locationImportance = 5;
+        }
+      }
+      
+      // Navigate to confirm screen with severity and location importance
       setTimeout(() => {
         setBusy(false);
         router.push({
@@ -94,6 +106,7 @@ export default function ScanForm() {
             lat: coords?.latitude.toString(),
             lng: coords?.longitude.toString(),
             severity: severityAi.toString(),
+            locationImportance: locationImportance.toString(),
           },
         });
       }, 600);
