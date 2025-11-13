@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import * as FileSystem from 'expo-file-system/legacy';
+import { calculatePriority } from './priorityCalculator';
 
 export interface IncidentData {
   title: string;
@@ -16,6 +17,9 @@ export interface Incident extends IncidentData {
   no_of_upvotes: number;
   report_date: string;
   upvoted?: boolean;
+  severity?: number;
+  priorityScore?: number;
+  priorityLevel?: 'Low' | 'Medium' | 'High';
 }
 
 // Check if user has already upvoted an incident
@@ -67,6 +71,22 @@ export async function getIncidents(userId?: string): Promise<Incident[]> {
         upvoted = await hasUserUpvoted(userId, incident.incident_id);
       }
       
+      // Calculate priority if not already set
+      let priorityScore = incident.priority_score;
+      let priorityLevel = incident.priority_level;
+      
+      if (!priorityScore) {
+        const priority = calculatePriority({
+          severity: incident.severity || 5,
+          reportCount: incident.no_of_upvotes || 1,
+          latitude: incident.latitude,
+          longitude: incident.longitude,
+          reportDate: incident.report_date,
+        });
+        priorityScore = priority.priorityScore;
+        priorityLevel = priority.priorityLevel;
+      }
+      
       return {
         id: incident.incident_id,
         title: incident.title,
@@ -78,6 +98,9 @@ export async function getIncidents(userId?: string): Promise<Incident[]> {
         no_of_upvotes: incident.no_of_upvotes,
         report_date: incident.report_date,
         upvoted,
+        severity: incident.severity,
+        priorityScore,
+        priorityLevel,
       };
     }));
   } catch (err) {
@@ -123,6 +146,26 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     }
 
     console.log("Incident created successfully:", data);
+
+    // Calculate initial priority
+    const priority = calculatePriority({
+      severity: 5, // Default severity until AI processes
+      reportCount: 1,
+      latitude: incident.latitude,
+      longitude: incident.longitude,
+      reportDate: data.report_date,
+    });
+
+    // Update incident with priority fields
+    await supabase
+      .from('incident')
+      .update({
+        priority_score: priority.priorityScore,
+        priority_level: priority.priorityLevel,
+      })
+      .eq('incident_id', data.incident_id);
+
+    console.log("Priority calculated:", priority);
 
     // Auto-upvote if user provided
     if (incident.userId) {
@@ -198,6 +241,34 @@ export async function upvoteIncident(userId: string, incidentId: string): Promis
       .eq('incident_id', incidentId);
 
     if (updateError) throw updateError;
+
+    // Recalculate priority after upvote
+    const { data: updatedIncident } = await supabase
+      .from('incident')
+      .select('*')
+      .eq('incident_id', incidentId)
+      .single();
+
+    if (updatedIncident) {
+      const priority = calculatePriority({
+        severity: updatedIncident.severity || 5,
+        reportCount: updatedIncident.no_of_upvotes,
+        latitude: updatedIncident.latitude,
+        longitude: updatedIncident.longitude,
+        reportDate: updatedIncident.report_date,
+      });
+
+      // Update priority fields
+      await supabase
+        .from('incident')
+        .update({
+          priority_score: priority.priorityScore,
+          priority_level: priority.priorityLevel,
+        })
+        .eq('incident_id', incidentId);
+
+      console.log("Priority recalculated after upvote:", priority);
+    }
     
     return true;
   } catch (err) {

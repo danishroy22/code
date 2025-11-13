@@ -13,6 +13,8 @@ type IncidentCardProps = {
   upvoted: boolean;
   age: string;
   onUpvote: () => void;
+  priorityLevel?: 'Low' | 'Medium' | 'High';
+  priorityScore?: number;
 };
 
 export default function IncidentCard({
@@ -24,6 +26,8 @@ export default function IncidentCard({
   upvoted,
   age,
   onUpvote,
+  priorityLevel,
+  priorityScore,
 }: IncidentCardProps) {
   const handleUpvotePress = () => {
     // Subtle haptic feedback like Instagram
@@ -31,11 +35,27 @@ export default function IncidentCard({
     onUpvote();
   };
 
+  const getPriorityColor = () => {
+    if (!priorityLevel) return '#1BFF52';
+    if (priorityLevel === 'High') return '#FF0000';
+    if (priorityLevel === 'Medium') return '#F0FF1D';
+    return '#1BFF52';
+  };
+
   return (
     <View style={styles.card}>
       {/* Image */}
       <View style={styles.imageContainer}>
         <Image source={image} style={styles.image} resizeMode="cover" />
+        
+        {/* Priority Badge */}
+        {priorityLevel && (
+          <View style={[styles.priorityBadge, { backgroundColor: getPriorityColor() }]}>
+            <Text style={styles.priorityText}>
+              {priorityLevel} {priorityScore ? `(${priorityScore.toFixed(1)})` : ''}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Content */}
@@ -105,10 +125,31 @@ const styles = StyleSheet.create({
     backgroundColor: "#AEAEAE",
     borderRadius: 8,
     overflow: "hidden",
+    position: "relative",
   },
   image: {
     width: "100%",
     height: "100%",
+  },
+  priorityBadge: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  priorityText: {
+    fontFamily: "Figtree-SemiBold",
+    fontWeight: "600",
+    fontSize: 12,
+    color: "#111111",
+    letterSpacing: -0.36,
   },
   content: {
     flexDirection: "row",

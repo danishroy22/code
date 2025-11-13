@@ -30,6 +30,8 @@ type Incident = {
   upvotes: number;
   upvoted: boolean;
   age: string;
+  priorityLevel?: 'Low' | 'Medium' | 'High';
+  priorityScore?: number;
 };
 
 function calculateAge(reportDate: string): string {
@@ -74,7 +76,7 @@ export default function Home() {
       setLoading(true);
       setError(null);
       const data = await getIncidents(user?.id);
-      const transformed: Incident[] = data.map(incident => ({
+      const transformed = data.map(incident => ({
         id: incident.id,
         title: incident.title,
         location: incident.address,
@@ -85,6 +87,8 @@ export default function Home() {
         upvotes: incident.no_of_upvotes,
         upvoted: incident.upvoted || false,
         age: calculateAge(incident.report_date),
+        priorityLevel: incident.priorityLevel,
+        priorityScore: incident.priorityScore,
       }));
       setIncidents(transformed);
     } catch (err) {
@@ -206,6 +210,8 @@ export default function Home() {
                 upvoted={incident.upvoted}
                 age={incident.age}
                 onUpvote={() => handleUpvote(incident.id)}
+                priorityLevel={incident.priorityLevel}
+                priorityScore={incident.priorityScore}
               />
             ))}
           </View>

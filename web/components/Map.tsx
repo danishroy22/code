@@ -6,6 +6,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { mockIncidents, getSeverityColor } from '@/data/mockIncidents';
 import { supabase } from '@/lib/supabaseClient';
 import Supercluster from 'supercluster';
+import { calculatePriority, getPriorityColor } from '@/lib/priorityCalculator';
 
 // You need to set your MapBox access token here
 // Get one for free at https://www.mapbox.com/
@@ -289,7 +290,17 @@ export default function Map() {
         } else {
           // This is a single point
           const incident = properties.incident;
-          const markerColor = getSeverityColor(incident.severity);
+          
+          // Calculate priority score for this incident
+          const priority = calculatePriority({
+            severity: incident.severity || 5,
+            reportCount: incident.upvotes || 1,
+            latitude: incident.coordinates[1],
+            longitude: incident.coordinates[0],
+            reportDate: incident.reportDate || new Date().toISOString(),
+          });
+          
+          const markerColor = getPriorityColor(priority.priorityScore);
 
           const popup = new mapboxgl.Popup({
             offset: 25,
