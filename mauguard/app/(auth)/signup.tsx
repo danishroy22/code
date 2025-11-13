@@ -203,7 +203,7 @@ export default function Signup() {
           onPress={handleSignUp}
           disabled={loading}
           style={{
-            borderColor: "#2563eb",
+            borderColor: "#2B3150",
             borderWidth: 1.5,
             borderRadius: 30,
             paddingVertical: 16,
@@ -211,7 +211,7 @@ export default function Signup() {
             opacity: loading ? 0.6 : 1,
           }}
         >
-          <Text style={{ color: "#2563eb", fontSize: 16, fontWeight: "600" }}>
+          <Text style={{ color: "#2B3150", fontSize: 16, fontWeight: "600" }}>
             {loading ? "Creating..." : "Create my Account"}
           </Text>
         </TouchableOpacity>

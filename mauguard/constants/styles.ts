@@ -36,7 +36,7 @@ export const typography = {
     fontFamily: 'Figtree-SemiBold',
     fontSize: 16,
     fontWeight: '600' as const,
-    color: '#2549FF',
+    color: '#2B3150',
     letterSpacing: -0.48,
     textAlign: 'center' as const,
   },
@@ -53,15 +53,16 @@ export const typography = {
 
 // Color Palette
 export const colors = {
-  primary: '#2549FF',
+  primary: '#2B3150',
   secondary: '#111111',
   textPrimary: '#111111',
   textSecondary: '#595959',
   white: '#FFFFFF',
-  navActive: '#2549FF',
+  navActive: '#2B3150',
   navInactive: '#111111',
   border: '#E5E5E5',
   background: '#F6F7FB',
+  darkBlue: '#2B3150',
 };
 
 // Button Styles

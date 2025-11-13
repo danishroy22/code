@@ -140,7 +140,7 @@ export default function ScanForm() {
         {/* Submit button */}
         <View style={styles.buttonContainer}>
           {busy ? (
-            <ActivityIndicator color="#2549FF" />
+            <ActivityIndicator color="#2B3150" />
           ) : (
             <Button
               variant="primary"

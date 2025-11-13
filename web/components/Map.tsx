@@ -3,373 +3,715 @@
 import { useEffect, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
-import { mockIncidents, getSeverityColor } from '@/data/mockIncidents';
+import * as turf from '@turf/turf';
 import { supabase } from '@/lib/supabaseClient';
-import Supercluster from 'supercluster';
-import { calculatePriority, getPriorityColor } from '@/lib/priorityCalculator';
+import { mockIncidents } from '@/data/mockIncidents';
 
-// You need to set your MapBox access token here
-// Get one for free at https://www.mapbox.com/
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || 'YOUR_MAPBOX_TOKEN_HERE';
 
+/* ===================== BASE LOCATIONS ===================== */
+const BASES = {
+  CWA: [
+    { name: 'CWA Port Louis', coords: [57.498, -20.164] },
+    { name: 'CWA Pamplemousses', coords: [57.5702, -20.1005] },
+    { name: 'CWA Flacq', coords: [57.717, -20.189] },
+    { name: 'CWA Rose Belle', coords: [57.604, -20.409] },
+    { name: 'CWA Souillac', coords: [57.526, -20.519] },
+  ],
+  CEB: [
+    { name: 'CEB Curepipe', coords: [57.526, -20.319] },
+    { name: 'CEB Flacq', coords: [57.715, -20.187] },
+    { name: 'CEB Goodlands', coords: [57.644, -20.037] },
+    { name: 'CEB Port Louis', coords: [57.494, -20.164] },
+    { name: 'CEB Mahebourg', coords: [57.695, -20.411] },
+  ],
+  RDA: [
+    { name: 'RDA Terre Rouge', coords: [57.526, -20.125] },
+    { name: 'RDA Flacq', coords: [57.716, -20.189] },
+    { name: 'RDA Rose Belle', coords: [57.605, -20.408] },
+    { name: 'RDA Phoenix', coords: [57.491, -20.288] },
+  ],
+} as const;
+
+type Organization = keyof typeof BASES;
+
+const ORG_COLOR: Record<Organization, string> = {
+  CWA: '#00C4FF',
+  CEB: '#FFD43B',
+  RDA: '#FF4D4D',
+};
+
+/* ===================== TYPES ===================== */
+interface Incident {
+  id: string;
+  type: string;
+  title: string;
+  coordinates: [number, number];
+  image: string;
+  location: string;
+  reportCount: number;
+  upvotes: number;
+  age: string;
+  status: string;
+}
+
+interface RouteInfo {
+  incident: string;
+  org: Organization;
+  base: string;
+  distance: number;
+  duration: number;
+  geometry?: any;
+  steps?: any[];
+  routeId?: string;
+}
+
+interface NavigationState {
+  activeRouteId: string | null;
+  watchId: number | null;
+  currentIndex: number;
+  isAnimating: boolean;
+}
+
+/* ===================== HELPERS ===================== */
+function detectOrg(type: string): Organization | null {
+  const t = type.toLowerCase();
+  if (t.includes('water') || t.includes('leak') || t.includes('pipe')) return 'CWA';
+  if (t.includes('electric') || t.includes('power') || t.includes('cable')) return 'CEB';
+  if (t.includes('pothole') || t.includes('road') || t.includes('rda')) return 'RDA';
+  return null;
+}
+
+function getManeuvierIcon(maneuver: string): string {
+  if (!maneuver) return '▶';
+  if (maneuver.includes('turn right')) return '↱';
+  if (maneuver.includes('turn left')) return '↲';
+  if (maneuver.includes('slight right')) return '↝';
+  if (maneuver.includes('slight left')) return '↞';
+  if (maneuver.includes('u-turn')) return '↩';
+  if (maneuver.includes('arrive')) return '⛔';
+  return '▶';
+}
+
+function formatDistance(meters: number): string {
+  if (meters < 1000) return `${Math.round(meters)}m`;
+  return `${(meters / 1000).toFixed(1)}km`;
+}
+
+function incidentPopup(inc: Incident) {
+  return `
+    <div style="width:320px;font-family:'Figtree',sans-serif;
+      background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.25);overflow:hidden;">
+      <img src="${inc.image}" alt="${inc.title}" style="width:100%;height:180px;object-fit:cover;">
+      <div style="padding:12px 16px;">
+        <h3 style="margin:0 0 6px;font-size:16px;font-weight:600;color:#222;">${inc.title}</h3>
+        <p style="margin:0;color:#777;font-size:12px;">${inc.age} • ${inc.status}</p>
+        <p style="margin:6px 0 4px 0;font-size:14px;color:#333;">📍 ${inc.location || inc.type}</p>
+        <div style="display:flex;justify-content:space-between;font-size:13px;color:#444;margin-top:6px;">
+          <span>📊 ${inc.reportCount} reports</span>
+          <span>👍 ${inc.upvotes} upvotes</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ===================== COMPONENT ===================== */
 export default function Map() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [routes, setRoutes] = useState<RouteInfo[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [navigationProgress, setNavigationProgress] = useState(0);
+  const [isArrived, setIsArrived] = useState(false);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
-  const clusterRef = useRef<Supercluster | null>(null);
-  const [mapLoaded, setMapLoaded] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [incidents, setIncidents] = useState<typeof mockIncidents>([]);
+  const vehicleMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const navigationRef = useRef<NavigationState>({
+    activeRouteId: null,
+    watchId: null,
+    currentIndex: 0,
+    isAnimating: false,
+  });
+  const stepIndexRef = useRef(0);
+  const lastZoomRef = useRef(0);
+  const driverMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const currentLocationRef = useRef<[number, number] | null>(null);
 
-  // Ensure component only renders on client
+  /* ---------- MAP INIT ---------- */
   useEffect(() => {
-    setMounted(true);
-  }, []);
+    if (map.current || !mapContainer.current) return;
 
-  // Try to fetch incidents from Supabase (client-side anon key expected)
-  useEffect(() => {
-    if (!mounted) return;
-
-    async function fetchIncidents() {
-      try {
-        console.log('Attempting to fetch incidents from Supabase...');
-        console.log('Supabase client configured:', !!supabase);
-        
-        // If supabase client wasn't configured, this will fail silently and we'll keep mockIncidents
-        // @ts-ignore
-        if (!supabase || !supabase.from) {
-          console.warn('Supabase client not configured - using mock data');
-          return;
-        }
-
-        const { data, error } = await supabase
-          .from('incident')
-          .select('*')
-          .limit(100);
-
-        if (error) {
-          console.error('Supabase fetch error (incidents):', error);
-          return;
-        }
-
-        console.log('Fetched incidents from Supabase:', data?.length || 0, 'rows');
-
-        if (!data || data.length === 0) {
-          console.warn('No incidents found in database - using mock data');
-          return;
-        }
-
-        // Map DB rows to the shape used by the map markers
-        const rows = data.map((r: any) => ({
-          id: r.incident_id ?? r.id ?? 0,
-          type: r.type ?? 'unknown',
-          title: r.title ?? r.name ?? 'Incident',
-          severity: Number(r.severity) || 0,
-          // Mapbox expects [lng, lat] as a tuple
-          coordinates: [Number(r.longitude ?? r.lng ?? r.lon ?? 0), Number(r.latitude ?? r.lat ?? 0)] as [number, number],
-          image: r.thumbnail ?? r.image ?? '',
-          location: r.address ?? r.location ?? '',
-          reportCount: Number(r.number_of_reports ?? r.no_of_reports ?? r.report_count ?? 0),
-          upvotes: Number(r.no_of_upvotes ?? r.no_of_upvotes ?? r.upvotes ?? 0),
-          age: r.report_date ? new Date(r.report_date).toLocaleString() : 'Unknown',
-          status: r.status ?? 'reported'
-        }));
-
-        console.log('Mapped incidents:', rows);
-        setIncidents(rows);
-      } catch (err) {
-        console.error('Error fetching incidents from Supabase:', err);
-      }
-    }
-
-    fetchIncidents();
-  }, [mounted]);
-
-  // Create custom popup content
-  const createPopupContent = (incident: typeof mockIncidents[0]) => {
-    return `
-      <div class="incident-popup" style="width: 310px; font-family: 'Figtree', sans-serif;">
-        <div style="border-radius: 8px; overflow: hidden; margin-bottom: 15px;">
-          <img 
-            src="${incident.image}" 
-            alt="${incident.title}"
-            style="width: 100%; height: 160px; object-fit: cover; display: block;"
-          />
-        </div>
-        
-        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-          <div style="flex: 1;">
-            <div style="margin-bottom: 19px;">
-              <h3 style="
-                margin: 0 0 2px 0;
-                font-size: 20px;
-                font-weight: 600;
-                color: #111111;
-                letter-spacing: -0.6px;
-              ">${incident.title}</h3>
-              <p style="
-                margin: 0;
-                font-size: 12px;
-                font-weight: 500;
-                color: #737373;
-                letter-spacing: -0.36px;
-              ">${incident.age} old</p>
-            </div>
-            
-            <div style="display: flex; flex-direction: column; gap: 6px;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink: 0;">
-                  <path d="M8 8.66667C8.73638 8.66667 9.33333 8.06971 9.33333 7.33333C9.33333 6.59695 8.73638 6 8 6C7.26362 6 6.66667 6.59695 6.66667 7.33333C6.66667 8.06971 7.26362 8.66667 8 8.66667Z" stroke="#111111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M8 14C10 11.3333 13.3333 9.07619 13.3333 7.33333C13.3333 4.38781 10.9455 2 8 2C5.05448 2 2.66667 4.38781 2.66667 7.33333C2.66667 9.07619 6 11.3333 8 14Z" stroke="#111111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span style="
-                  font-size: 14px;
-                  font-weight: 500;
-                  color: #111111;
-                  letter-spacing: -0.42px;
-                ">${incident.location}</span>
-              </div>
-              
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style="flex-shrink: 0;">
-                  <rect x="2" y="2.66667" width="12" height="10.6667" rx="2" stroke="#111111" stroke-width="1.5"/>
-                  <path d="M10.6667 2.66667V4.66667" stroke="#111111" stroke-width="1.5" stroke-linecap="round"/>
-                  <path d="M5.33333 2.66667V4.66667" stroke="#111111" stroke-width="1.5" stroke-linecap="round"/>
-                  <path d="M2 7.33333H14" stroke="#111111" stroke-width="1.5"/>
-                </svg>
-                <span style="
-                  font-size: 14px;
-                  font-weight: 500;
-                  color: #111111;
-                  letter-spacing: -0.42px;
-                ">${incident.reportCount} Reports</span>
-              </div>
-            </div>
-          </div>
-          
-          <div style="
-            background-color: #2b3150;
-            padding: 8px;
-            border-radius: 8px;
-            box-shadow: 0px 1px 6.1px 0px rgba(0,0,0,0.25);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-width: 48px;
-          ">
-            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
-              <path d="M8 20L16 12L24 20" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span style="
-              font-size: 14px;
-              font-weight: 500;
-              color: white;
-              letter-spacing: -0.42px;
-              margin-top: 4px;
-            ">${incident.upvotes}</span>
-          </div>
-        </div>
-      </div>
-    `;
-  };
-
-  // Initialize map once
-  useEffect(() => {
-    if (map.current || !mounted) return;
-    
-    if (mapContainer.current) {
-      map.current = new mapboxgl.Map({
-        container: mapContainer.current,
-        style: 'mapbox://styles/mapbox/dark-v11',
-        center: [57.5424, -20.3235], // Curepipe, Mauritius coordinates [longitude, latitude]
-        zoom: 11.52,
-        attributionControl: false // Remove attribution for cleaner look
-      });
-
-      // Add navigation controls (zoom buttons)
-      map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
-
-      map.current.on('load', () => {
-        setMapLoaded(true);
-      });
-    }
-
-    return () => {
-      if (map.current) {
-        map.current.remove();
-        map.current = null;
-      }
-    };
-  }, [mounted]);
-
-  // Update markers whenever incidents change
-  useEffect(() => {
-    if (!mapLoaded || !map.current || incidents.length === 0) return;
-
-    // Initialize supercluster
-    const cluster = new Supercluster({
-      radius: 60,
-      maxZoom: 16,
+    map.current = new mapboxgl.Map({
+      container: mapContainer.current,
+      style: 'mapbox://styles/mapbox/dark-v11', // back to dark mode
+      center: [57.55, -20.25],
+      zoom: 9.3,
+      attributionControl: false,
     });
 
-    // Convert incidents to GeoJSON features
-    const points = incidents.map((incident) => ({
-      type: 'Feature' as const,
-      properties: { incident },
-      geometry: {
-        type: 'Point' as const,
-        coordinates: incident.coordinates,
-      },
-    }));
+    map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
+    map.current.on('load', () => setMapReady(true));
+  }, []);
 
-    cluster.load(points);
-    clusterRef.current = cluster;
+  /* ---------- FETCH INCIDENTS ---------- */
+  useEffect(() => {
+    async function fetchIncidents() {
+      const { data, error } = await supabase
+        .from('incident')
+        .select('*')
+        .limit(200);
 
-    const updateMarkers = () => {
-      if (!map.current || !clusterRef.current) return;
+      if (error || !data) {
+        console.warn('Using mock incidents fallback');
+        setIncidents(mockIncidents as any);
+        return;
+      }
 
-      const bounds = map.current.getBounds();
-      if (!bounds) return;
-      
-      const bbox: [number, number, number, number] = [
-        bounds.getWest(),
-        bounds.getSouth(),
-        bounds.getEast(),
-        bounds.getNorth(),
-      ];
-      const zoom = Math.floor(map.current.getZoom());
+      const mapped: Incident[] = data.map((r: any) => ({
+        id: r.incident_id,
+        type: r.address || 'Unknown',
+        title: r.title,
+        coordinates: [Number(r.longitude), Number(r.latitude)],
+        image: r.thumbnail || '',
+        location: r.address || r.type || '',
+        reportCount: r.number_of_reports || 0,
+        upvotes: r.no_of_upvotes || 0,
+        age: r.report_date
+          ? new Date(r.report_date).toLocaleDateString()
+          : 'Unknown',
+        status: 'reported',
+      }));
+      setIncidents(mapped);
+    }
+    fetchIncidents();
+  }, []);
 
-      // Get clusters and points for current view
-      const clusters = clusterRef.current.getClusters(bbox, zoom);
+  /* ---------- DRAW BASE LOCATIONS ---------- */
+  useEffect(() => {
+    if (!mapReady || !map.current) return;
 
-      // Clear existing markers
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
+    for (const org of Object.keys(BASES) as Organization[]) {
+      const color = ORG_COLOR[org];
+      BASES[org].forEach((b) => {
+        const el = document.createElement('div');
+        el.style.cssText = `
+          width: 14px; height: 14px; background:${color};
+          border: 2px solid white; border-radius: 3px;
+          box-shadow: 0 0 8px ${color}80; cursor: pointer;
+        `;
+        const popup = new mapboxgl.Popup({ offset: 10 }).setHTML(`
+          <div style="width:260px;font-family:'Figtree',sans-serif;background:#fff;
+            border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.25);padding:14px;">
+            <h3 style="margin:0;font-size:15px;font-weight:600;color:#222;">${b.name}</h3>
+            <p style="margin:4px 0 0 0;font-size:13px;color:#666;">${org} Branch</p>
+          </div>
+        `);
+        new mapboxgl.Marker({ element: el })
+          .setLngLat(b.coords as [number, number])
+          .setPopup(popup)
+          .addTo(map.current!);
+      });
+    }
+  }, [mapReady]);
 
-      clusters.forEach((cluster) => {
-        const [lng, lat] = cluster.geometry.coordinates;
-        const properties = cluster.properties;
+  /* ---------- DRAW INCIDENTS ---------- */
+  useEffect(() => {
+    if (!mapReady || !map.current || incidents.length === 0) return;
 
-        if (properties.cluster) {
-          // This is a cluster
-          const count = properties.point_count;
-          
-          // Create cluster marker
-          const el = document.createElement('div');
-          el.className = 'cluster-marker';
-          el.style.width = '50px';
-          el.style.height = '50px';
-          el.style.borderRadius = '50%';
-          el.style.backgroundColor = '#FF6B6B';
-          el.style.color = 'white';
-          el.style.display = 'flex';
-          el.style.alignItems = 'center';
-          el.style.justifyContent = 'center';
-          el.style.fontSize = '16px';
-          el.style.fontWeight = 'bold';
-          el.style.cursor = 'pointer';
-          el.style.border = '3px solid white';
-          el.style.boxShadow = '0 2px 8px rgba(0,0,0,0.3)';
-          el.textContent = count.toString();
+    // only add once
+    if (markersRef.current.length > 0) return;
 
-          const marker = new mapboxgl.Marker({ element: el })
-            .setLngLat([lng, lat])
-            .addTo(map.current!);
+    incidents.forEach((inc) => {
+      const org = detectOrg(inc.type);
+      const color = org ? ORG_COLOR[org] : '#999';
 
-          // Zoom in on cluster click
-          el.addEventListener('click', () => {
-            const expansionZoom = clusterRef.current!.getClusterExpansionZoom(properties.cluster_id);
-            map.current!.flyTo({
-              center: [lng, lat],
-              zoom: expansionZoom,
-            });
+      const el = document.createElement('div');
+      el.style.cssText = `
+        width: 22px; height: 22px; background:${color};
+        border: 2px solid white; border-radius: 50%;
+        box-shadow: 0 0 10px ${color}90;
+        cursor: pointer;
+      `;
+
+      const popup = new mapboxgl.Popup({ offset: 24 }).setHTML(incidentPopup(inc));
+      const marker = new mapboxgl.Marker({ element: el })
+        .setLngLat(inc.coordinates)
+        .setPopup(popup)
+        .addTo(map.current!);
+      markersRef.current.push(marker);
+    });
+  }, [mapReady, incidents]);
+
+  /* ---------- COMPUTE OPTIMIZED ROUTES ---------- */
+  async function computeRoutes() {
+    if (!map.current) return;
+    setIsLoading(true);
+    const allRoutes: RouteInfo[] = [];
+
+    for (const inc of incidents) {
+      const org = detectOrg(inc.type);
+      if (!org) continue;
+      const bases = BASES[org];
+
+      let nearest: any = bases[0];
+      let bestDist = Infinity;
+      for (const b of bases) {
+        const d = turf.distance(turf.point([b.coords[0], b.coords[1]]), turf.point([inc.coordinates[0], inc.coordinates[1]]));
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = b;
+        }
+      }
+
+      const coords = `${nearest.coords[0]},${nearest.coords[1]};${inc.coordinates[0]},${inc.coordinates[1]}`;
+      const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.code === 'Ok') {
+          const route = data.routes[0];
+          const id = `route-${org}-${inc.id}`;
+          const color = ORG_COLOR[org];
+
+          if (map.current.getLayer(id)) map.current.removeLayer(id);
+          if (map.current.getSource(id)) map.current.removeSource(id);
+
+          map.current.addSource(id, {
+            type: 'geojson',
+            data: { type: 'Feature', geometry: route.geometry, properties: {} },
           });
 
-          markersRef.current.push(marker);
-        } else {
-          // This is a single point
-          const incident = properties.incident;
-          
-          // Calculate priority score for this incident
-          const priority = calculatePriority({
-            severity: incident.severity || 5,
-            reportCount: incident.upvotes || 1,
-            latitude: incident.coordinates[1],
-            longitude: incident.coordinates[0],
-            reportDate: incident.reportDate || new Date().toISOString(),
+          map.current.addLayer({
+            id,
+            type: 'line',
+            source: id,
+            paint: {
+              'line-color': color,
+              'line-width': 5,
+              'line-blur': 1.5,
+              'line-opacity': 0.7,
+            },
           });
-          
-          const markerColor = getPriorityColor(priority.priorityScore);
 
-          const popup = new mapboxgl.Popup({
-            offset: 25,
-            closeButton: true,
-            closeOnClick: false,
-            maxWidth: 'none',
-            className: 'incident-popup-container',
-          }).setHTML(createPopupContent(incident));
+          allRoutes.push({
+            incident: inc.title,
+            org,
+            base: nearest.name,
+            distance: route.distance / 1000,
+            duration: route.duration / 60,
+            geometry: route.geometry,
+            steps: route.legs ? route.legs[0]?.steps || [] : [],
+            routeId: id,
+          });
+        }
+      } catch (err) {
+        console.error('Route error:', err);
+      }
+    }
 
-          const marker = new mapboxgl.Marker({
-            color: markerColor,
-            scale: 1.0,
-          })
-            .setLngLat([lng, lat])
-            .setPopup(popup)
-            .addTo(map.current!);
+    setRoutes(allRoutes);
+    setIsLoading(false);
+  }
 
-          markersRef.current.push(marker);
+  function clearRoutes() {
+    if (!map.current) return;
+    stopNavigation();
+    const layers = map.current.getStyle().layers;
+    if (!layers) return;
+    layers.forEach((l) => {
+      if (l.id.startsWith('route-')) {
+        if (map.current!.getLayer(l.id)) map.current!.removeLayer(l.id);
+        if (map.current!.getSource(l.id)) map.current!.removeSource(l.id);
+      }
+    });
+    setRoutes([]);
+  }
+
+  function startNavigation(routeId: string) {
+    if (!map.current) return;
+    const route = routes.find((r) => r.routeId === routeId);
+    if (!route || !route.geometry) return;
+
+    stopNavigation();
+    setNavigationProgress(0);
+    setIsArrived(false);
+
+    const coords = route.geometry.coordinates;
+    const steps = route.steps || [];
+    navigationRef.current = {
+      activeRouteId: routeId,
+      watchId: null,
+      currentIndex: 0,
+      isAnimating: true,
+    };
+    stepIndexRef.current = 0;
+    lastZoomRef.current = Date.now();
+
+    const org = route.org;
+    const color = ORG_COLOR[org];
+
+    
+
+    // Fade inactive routes
+    const allLayers = map.current.getStyle().layers || [];
+    allLayers.forEach((l) => {
+      if (l.id.startsWith('route-') && l.id !== routeId) {
+        try {
+          map.current!.setPaintProperty(l.id, 'line-opacity', 0.2);
+        } catch (e) {}
+      } else if (l.id === routeId) {
+        try {
+          map.current!.setPaintProperty(l.id, 'line-opacity', 0.9);
+          map.current!.setPaintProperty(l.id, 'line-width', 6);
+        } catch (e) {}
+      }
+    });
+
+    // Cinematic start animation
+    map.current.flyTo({
+      center: coords[0],
+      zoom: 13,
+      pitch: 45,
+      bearing: 0,
+      speed: 0.6,
+      curve: 1.2,
+      duration: 3000,
+    });
+
+    // Start GPS tracking
+    if ('geolocation' in navigator) {
+      const updateDriverPosition = (position: [number, number]) => {
+        if (!navigationRef.current.isAnimating || !map.current) return;
+
+        const [lng, lat] = position;
+        const currentPoint = turf.point([lng, lat]);
+        currentLocationRef.current = [lng, lat];
+
+        
+        // Calculate bearing from previous location
+        let bearing = 0;
+        if (currentLocationRef.current && coords[navigationRef.current.currentIndex]) {
+          const prevCoord = coords[navigationRef.current.currentIndex];
+          bearing = turf.bearing(turf.point([prevCoord[0], prevCoord[1]]), currentPoint);
+        }
+
+        // Smooth camera tracking
+        map.current?.easeTo({
+          center: [lng, lat],
+          zoom: 16,
+          pitch: 50,
+          bearing,
+          duration: 500,
+        });
+
+        // Find nearest point on route to calculate progress
+        const routeLine = turf.lineString(coords);
+        const nearest = turf.nearestPointOnLine(routeLine, currentPoint);
+        const distToDestination = turf.distance(currentPoint, turf.point(coords[coords.length - 1]));
+
+        // Update progress based on position on route
+        const progress = Math.round(((coords.length - Math.ceil(distToDestination * 111)) / coords.length) * 100);
+        setNavigationProgress(Math.min(100, Math.max(0, progress)));
+
+        // Check for step-by-step zoom (auto-zoom on turns)
+        if (steps.length > 0) {
+          const nextStepIndex = stepIndexRef.current < steps.length ? stepIndexRef.current : steps.length - 1;
+          const nextStep = steps[nextStepIndex];
+
+          if (nextStep && nextStep.maneuver?.location) {
+            const distToNext = turf.distance(currentPoint, turf.point(nextStep.maneuver.location));
+
+            // If within 50m of maneuver, trigger zoom-in
+            if (distToNext < 0.05 && Date.now() - lastZoomRef.current > 2500) {
+              lastZoomRef.current = Date.now();
+              stepIndexRef.current++;
+
+              // Zoom in on turn
+              map.current?.flyTo({
+                center: [lng, lat],
+                zoom: 17.5,
+                bearing,
+                pitch: 60,
+                speed: 0.5,
+                curve: 1.2,
+                duration: 800,
+              });
+
+              // Zoom back out after 2 seconds
+              setTimeout(() => {
+                if (navigationRef.current.isAnimating && map.current) {
+                  map.current.flyTo({
+                    center: [lng, lat],
+                    zoom: 16,
+                    bearing,
+                    pitch: 50,
+                    speed: 0.6,
+                    curve: 1.2,
+                    duration: 600,
+                  });
+                }
+              }, 2000);
+            }
+          }
+        }
+
+        // Check for arrival (within 50-100m)
+        if (distToDestination < 0.1) {
+          setIsArrived(true);
+          setNavigationProgress(100);
+          navigationRef.current.isAnimating = false;
+          if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance('You have arrived at the destination');
+            window.speechSynthesis.speak(utterance);
+          }
+          stopNavigation();
+        }
+      };
+
+      const watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          updateDriverPosition([longitude, latitude]);
+        },
+        (err) => {
+          console.error('GPS error:', err);
+          alert('Location access denied. Please enable location permissions.');
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+
+      navigationRef.current.watchId = watchId;
+    } else {
+      alert('Geolocation not supported on this device');
+    }
+  }
+
+  function stopNavigation() {
+    // Stop GPS tracking
+    if (navigationRef.current.watchId !== null) {
+      navigator.geolocation.clearWatch(navigationRef.current.watchId);
+    }
+
+    navigationRef.current.isAnimating = false;
+
+    // Restore all route opacities
+    if (map.current) {
+      const allLayers = map.current.getStyle().layers || [];
+      allLayers.forEach((l) => {
+        if (l.id.startsWith('route-')) {
+          try {
+            map.current!.setPaintProperty(l.id, 'line-opacity', 0.7);
+            map.current!.setPaintProperty(l.id, 'line-width', 5);
+          } catch (e) {}
         }
       });
-    };
+    }
 
-    // Update markers on load
-    updateMarkers();
 
-    // Update markers when map moves or zooms
-    map.current.on('moveend', updateMarkers);
-    map.current.on('zoomend', updateMarkers);
+    navigationRef.current.activeRouteId = null;
+    navigationRef.current.watchId = null;
+    stepIndexRef.current = 0;
+    setNavigationProgress(0);
+    setIsArrived(false);
+  }
 
-    return () => {
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
-      if (map.current) {
-        map.current.off('moveend', updateMarkers);
-        map.current.off('zoomend', updateMarkers);
-      }
-    };
-  }, [mapLoaded, incidents]);
-
+  /* ---------- UI ---------- */
   return (
     <>
-      {/* Map Container */}
-      <div 
-        ref={mapContainer} 
-        className="w-full h-screen"
-        suppressHydrationWarning
-      />
-      
-      {/* Custom CSS for popup */}
-      <style jsx global suppressHydrationWarning>{`
+      <div
+        style={{
+          position: 'absolute',
+          top: 20,
+          left: 20,
+          zIndex: 10,
+          backgroundColor: '#1f2235',
+          border: '1px solid rgba(255,255,255,0.15)',
+          borderRadius: 10,
+          padding: 16,
+          minWidth: 340,
+          fontFamily: 'Figtree, sans-serif',
+          color: '#fff',
+          boxShadow: '0 8px 20px rgba(0,0,0,0.35)',
+          maxHeight: '90vh',
+          overflowY: 'auto',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span
+            style={{
+              width: 10,
+              height: 10,
+              backgroundColor: '#FF9500',
+              borderRadius: '50%',
+            }}
+          />
+          <h3 style={{ margin: 0, fontSize: 16 }}>Optimized Routing per Organization</h3>
+        </div>
+
+        <button
+          onClick={computeRoutes}
+          style={{
+            marginTop: 10,
+            width: '100%',
+            padding: '10px 14px',
+            borderRadius: 6,
+            fontWeight: 600,
+            border: 'none',
+            background: '#FF9500',
+            color: '#1f2235',
+            cursor: 'pointer',
+          }}
+        >
+          {isLoading ? 'Computing...' : 'Compute Routes'}
+        </button>
+
+        <button
+          onClick={clearRoutes}
+          style={{
+            marginTop: 10,
+            width: '100%',
+            padding: '8px 12px',
+            borderRadius: 6,
+            background: 'rgba(255,107,107,0.15)',
+            border: '1px solid rgba(255,107,107,0.3)',
+            color: '#FF6B6B',
+            cursor: 'pointer',
+          }}
+        >
+          Clear Routes
+        </button>
+
+        {/* Legend */}
+        <div style={{ display: 'flex', gap: 10, marginTop: 12 }}>
+          {(['CWA', 'CEB', 'RDA'] as Organization[]).map((o) => (
+            <div key={o} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '3px',
+                  background: ORG_COLOR[o],
+                  border: '1px solid #fff',
+                }}
+              />
+              <span style={{ fontSize: 12 }}>{o}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Summary */}
+        {routes.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <h4 style={{ color: '#FF9500', margin: '6px 0' }}>Incident Assignments</h4>
+            {routes.map((r, i) => {
+              const isActive = navigationRef.current.activeRouteId === r.routeId;
+              return (
+                <div
+                  key={i}
+                  style={{
+                    marginBottom: 12,
+                    lineHeight: 1.4,
+                    padding: 10,
+                    background: isActive ? 'rgba(255, 149, 0, 0.15)' : 'rgba(255,255,255,0.05)',
+                    borderRadius: 6,
+                    border: isActive ? '1px solid #FF9500' : '1px solid rgba(255,255,255,0.1)',
+                  }}
+                >
+                  <b style={{ color: '#fff' }}>{r.incident}</b>
+                  <div style={{ fontSize: 13, marginTop: 4 }}>
+                    <span style={{ color: ORG_COLOR[r.org] }}>{r.org}</span> → {r.base}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
+                    {r.distance.toFixed(1)} km • {r.duration.toFixed(1)} min
+                  </div>
+
+                  {/* Shareable directions buttons */}
+                  {(() => {
+                    // Get base coordinates
+                    const baseCoords = BASES[r.org][0];
+                    const incidentCoords = routes.find(rt => rt.routeId === r.routeId)?.geometry?.coordinates[routes.find(rt => rt.routeId === r.routeId)?.geometry?.coordinates.length - 1];
+                    
+                    if (!baseCoords || !incidentCoords) return null;
+
+                    const originLat = baseCoords.coords[1];
+                    const originLng = baseCoords.coords[0];
+                    const destLat = incidentCoords[1];
+                    const destLng = incidentCoords[0];
+
+                    const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
+
+                    return (
+                      <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                        <button
+                          onClick={() => window.open(googleMapsUrl, '_blank')}
+                          style={{
+                            flex: 1,
+                            minWidth: 'calc(50% - 3px)',
+                            padding: '6px 10px',
+                            borderRadius: 4,
+                            background: ORG_COLOR[r.org],
+                            border: 'none',
+                            color: '#1f2235',
+                            fontWeight: 600,
+                            fontSize: 11,
+                            cursor: 'pointer',
+                            transition: 'opacity 0.2s',
+                          }}
+                          onMouseOver={(e) => (e.currentTarget.style.opacity = '0.8')}
+                          onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
+                        >
+                          🌐 Google Maps
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(googleMapsUrl);
+                            alert('✅ Directions link copied to clipboard');
+                          }}
+                          style={{
+                            flex: 1,
+                            minWidth: 'calc(50% - 3px)',
+                            padding: '6px 10px',
+                            borderRadius: 4,
+                            background: 'rgba(255,255,255,0.1)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            color: '#fff',
+                            fontWeight: 500,
+                            fontSize: 11,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                          }}
+                          onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
+                          onMouseOut={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+                        >
+                          📋 Copy Link
+                        </button>
+
+                        
+                      </div>
+                    );
+                  })()}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div ref={mapContainer} className="w-full h-screen" />
+
+      <style jsx global>{`
         .mapboxgl-popup-content {
-          padding: 20px !important;
-          border-radius: 4px !important;
-          border: 1px solid #31385b !important;
-          box-shadow: 0 2px 12px rgba(0,0,0,0.2) !important;
+          padding: 0 !important;
+          border: none !important;
+          border-radius: 10px !important;
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25) !important;
         }
-        
-        .mapboxgl-popup-close-button {
-          font-size: 20px !important;
-          padding: 0 8px !important;
-          color: #111111 !important;
-        }
-        
-        .mapboxgl-popup-close-button:hover {
-          background-color: rgba(0,0,0,0.05) !important;
-        }
-        
         .mapboxgl-popup-tip {
-          border-top-color: white !important;
+          display: none !important;
         }
       `}</style>
     </>

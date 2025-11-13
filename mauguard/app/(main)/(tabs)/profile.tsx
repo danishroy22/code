@@ -13,7 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-const PRIMARY = "#2563eb";
+const PRIMARY = "#2B3150";
 const BG = "#FFFFFF";
 const TEXT = "#111827";
 const MUTED = "#6B7280";
