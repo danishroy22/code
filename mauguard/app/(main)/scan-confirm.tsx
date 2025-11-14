@@ -19,6 +19,7 @@ export default function ScanConfirm() {
     lat = "0", 
     lng = "0", 
     severity = "0",
+    injured = "false",
     duplicateId = '',
     duplicateTitle = '',
     duplicateAddress = '',
@@ -33,6 +34,7 @@ export default function ScanConfirm() {
     lat?: string; 
     lng?: string; 
     severity?: string;
+    injured?: string;
     duplicateId?: string;
     duplicateTitle?: string;
     duplicateAddress?: string;
@@ -86,6 +88,8 @@ export default function ScanConfirm() {
         userId: user?.id,
         severity_ai: parseInt(severity || "0"),
       });
+      
+      console.log("Injury reported:", injured === "true" ? "Yes" : "No");
 
       // Navigate to success screen
       router.push({ 
@@ -112,6 +116,8 @@ export default function ScanConfirm() {
       if (hasDuplicate) {
         // Add report to existing incident
         await addReportToIncident(user.id, duplicateId as string);
+        
+        console.log("Injury reported on duplicate:", injured === "true" ? "Yes" : "No");
         
         router.push({
           pathname: "/(main)/scan-success",

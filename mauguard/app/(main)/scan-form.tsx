@@ -14,6 +14,7 @@ export default function ScanForm() {
   const params = useLocalSearchParams<{ uri?: string }>();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<Category>(null);
+  const [injured, setInjured] = useState<boolean | null>(null);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [address, setAddress] = useState<string>("Fetching address…");
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export default function ScanForm() {
     })();
   }, []);
 
-  const canSubmit = !!params.uri && title.trim().length >= 5 && !!category && !!coords;
+  const canSubmit = !!params.uri && title.trim().length >= 5 && !!category && injured !== null && !!coords;
 
   const onSubmit = async () => {
     if (!canSubmit || busy) return;
@@ -116,6 +117,7 @@ export default function ScanForm() {
             lat: coords?.latitude.toString(),
             lng: coords?.longitude.toString(),
             severity: severityAi.toString(),
+            injured: injured ? 'true' : 'false',
             // If duplicate found, pass its data
             duplicateId: nearbyIncident?.id || '',
             duplicateTitle: nearbyIncident?.title || '',
@@ -207,6 +209,27 @@ export default function ScanForm() {
           >
             <Text style={styles.emoji}>⚡</Text>
             <Text style={styles.categoryText}>Electricity</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Injury question */}
+        <Text style={styles.reportTypeLabel}>Were you injured by this incident?</Text>
+
+        <View style={styles.categoryRow}>
+          <TouchableOpacity
+            onPress={() => setInjured(true)}
+            style={[styles.categoryPill, injured === true && styles.categoryPillActive, { flex: 1 }]}
+          >
+            <Text style={styles.emoji}>🤕</Text>
+            <Text style={styles.categoryText}>Yes</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => setInjured(false)}
+            style={[styles.categoryPill, injured === false && styles.categoryPillActive, { flex: 1 }]}
+          >
+            <Text style={styles.emoji}>✅</Text>
+            <Text style={styles.categoryText}>No</Text>
           </TouchableOpacity>
         </View>
 
