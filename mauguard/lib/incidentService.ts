@@ -186,6 +186,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           location_importance: Number(incident.location_importance) || 0,
           time_weight: Number(timeWeight),
           equity_boost: Number(equityBoost),
+          upvote_weight: Number(upvoteWeight),
           priority_score: Number(priority.priorityScore),
           priority_level: priority.priorityLevel,
           status: 'new',
@@ -203,6 +204,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     console.log("Incident created successfully:", data);
     console.log("Saved time_weight:", data.time_weight);
     console.log("Saved equity_boost:", data.equity_boost);
+    console.log("Saved upvote_weight:", data.upvote_weight);
     console.log("Saved priority_score:", data.priority_score);
     console.log("Saved priority_level:", data.priority_level);
 
