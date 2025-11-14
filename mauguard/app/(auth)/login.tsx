@@ -33,10 +33,12 @@ export default function Login() {
     });
     setLoading(false);
 
-    if (error) Alert.alert("Login Failed", error.message);
-    else {
-      Alert.alert("Success", "Logged in successfully!");
-      router.replace("/(main)/home");
+    if (error) {
+      Alert.alert("Login Failed", error.message);
+    } else {
+      // Wait a moment for auth state to propagate
+      await new Promise(resolve => setTimeout(resolve, 500));
+      router.replace("/(main)/(tabs)/home");
     }
   };
 

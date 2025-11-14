@@ -120,6 +120,7 @@ function incidentPopup(inc: Incident) {
 export default function Map() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [mapReady, setMapReady] = useState(false);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [routes, setRoutes] = useState<RouteInfo[]>([]);
@@ -139,9 +140,14 @@ export default function Map() {
   const driverMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const currentLocationRef = useRef<[number, number] | null>(null);
 
+  /* ---------- CLIENT-SIDE ONLY ---------- */
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   /* ---------- MAP INIT ---------- */
   useEffect(() => {
-    if (map.current || !mapContainer.current) return;
+    if (!mounted || map.current || !mapContainer.current) return;
 
     map.current = new mapboxgl.Map({
       container: mapContainer.current,
@@ -153,7 +159,7 @@ export default function Map() {
 
     map.current.addControl(new mapboxgl.NavigationControl(), 'top-right');
     map.current.on('load', () => setMapReady(true));
-  }, []);
+  }, [mounted]);
 
   /* ---------- FETCH INCIDENTS ---------- */
   useEffect(() => {
@@ -519,9 +525,14 @@ export default function Map() {
   }
 
   /* ---------- UI ---------- */
+  if (!mounted) {
+    return <div className="w-full h-screen" />;
+  }
+
   return (
     <>
       <div
+        suppressHydrationWarning
         style={{
           position: 'absolute',
           top: 20,
@@ -604,7 +615,7 @@ export default function Map() {
 
         {/* Summary */}
         {routes.length > 0 && (
-          <div style={{ marginTop: 10 }}>
+          <div style={{ marginTop: 10 }} suppressHydrationWarning>
             <h4 style={{ color: '#FF9500', margin: '6px 0' }}>Incident Assignments</h4>
             {routes.map((r, i) => {
               const isActive = navigationRef.current.activeRouteId === r.routeId;
@@ -701,9 +712,9 @@ export default function Map() {
         )}
       </div>
 
-      <div ref={mapContainer} className="w-full h-screen" />
+      <div ref={mapContainer} className="w-full h-screen" suppressHydrationWarning />
 
-      <style jsx global>{`
+      <style jsx global suppressHydrationWarning>{`
         .mapboxgl-popup-content {
           padding: 0 !important;
           border: none !important;

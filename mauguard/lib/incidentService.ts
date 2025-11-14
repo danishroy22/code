@@ -134,8 +134,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           number_of_reports: 1,
           no_of_upvotes: 1,
           report_date: new Date().toISOString(),
-          severity: incident.severity_ai || 0,
-          status: 'new',
+          severity: incident.severity_ai || 5,
         },
       ])
       .select()
@@ -299,4 +298,173 @@ export async function getIncident(incidentId: string): Promise<Incident> {
     no_of_upvotes: data.no_of_upvotes,
     report_date: data.report_date,
   };
+}
+
+// Check for nearby duplicate incidents
+export async function findNearbyIncident(
+  latitude: number,
+  longitude: number,
+  type: string,
+  radiusKm: number = 0.025 // 25 meters default
+): Promise<Incident | null> {
+  try {
+    // Get all incidents
+    const { data, error } = await supabase
+      .from('incident')
+      .select('*');
+
+    if (error) {
+      console.error("Supabase error in findNearbyIncident:", error);
+      throw error;
+    }
+    
+    if (!data || data.length === 0) return null;
+
+    // Calculate distance for each incident and find closest match
+    const EARTH_RADIUS_KM = 6371;
+    
+    for (const incident of data) {
+      // Calculate distance using Haversine formula
+      const lat1 = latitude * Math.PI / 180;
+      const lat2 = incident.latitude * Math.PI / 180;
+      const dLat = (incident.latitude - latitude) * Math.PI / 180;
+      const dLng = (incident.longitude - longitude) * Math.PI / 180;
+      
+      const a = 
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1) * Math.cos(lat2) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const distance = EARTH_RADIUS_KM * c;
+      
+      // Check if within radius
+      if (distance <= radiusKm) {
+        // Check if same type
+        const incidentType = detectIncidentType(incident.title, incident.address);
+        const newType = normalizeType(type);
+        
+        if (incidentType === newType) {
+          // Found a duplicate!
+          return {
+            id: incident.incident_id,
+            title: incident.title,
+            thumbnail: incident.thumbnail,
+            address: incident.address,
+            latitude: incident.latitude,
+            longitude: incident.longitude,
+            number_of_reports: incident.number_of_reports,
+            no_of_upvotes: incident.no_of_upvotes,
+            report_date: incident.report_date,
+            severity: incident.severity,
+            priorityScore: incident.priority_score,
+            priorityLevel: incident.priority_level,
+          };
+        }
+      }
+    }
+    
+    return null;
+  } catch (err) {
+    console.error("Error in findNearbyIncident:", err);
+    return null;
+  }
+}
+
+// Helper function to detect incident type from text
+function detectIncidentType(title: string, address: string): string {
+  const text = `${title} ${address}`.toLowerCase();
+  
+  if (text.includes('water') || text.includes('leak') || text.includes('pipe') || 
+      text.includes('burst') || text.includes('sewage') || text.includes('drain')) {
+    return 'water';
+  }
+  
+  if (text.includes('electric') || text.includes('power') || text.includes('cable') || 
+      text.includes('wire') || text.includes('pole') || text.includes('transformer')) {
+    return 'electricity';
+  }
+  
+  if (text.includes('pothole') || text.includes('road') || text.includes('crack') || 
+      text.includes('surface') || text.includes('asphalt')) {
+    return 'pothole';
+  }
+  
+  return 'unknown';
+}
+
+// Normalize type input
+function normalizeType(type: string): string {
+  const lower = type.toLowerCase();
+  if (lower.includes('water')) return 'water';
+  if (lower.includes('electric') || lower.includes('power')) return 'electricity';
+  if (lower.includes('pothole') || lower.includes('road')) return 'pothole';
+  return lower;
+}
+
+// Add report to existing incident
+export async function addReportToIncident(userId: string, incidentId: string): Promise<boolean> {
+  try {
+    // Check if user already reported this
+    const alreadyUpvoted = await hasUserUpvoted(userId, incidentId);
+    if (alreadyUpvoted) {
+      console.log("User has already reported/upvoted this incident");
+      return false;
+    }
+
+    // Get current incident data
+    const { data: incident, error: fetchError } = await supabase
+      .from('incident')
+      .select('*')
+      .eq('incident_id', incidentId)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    // Increment both report count and upvote count
+    const { error: updateError } = await supabase
+      .from('incident')
+      .update({
+        number_of_reports: (incident?.number_of_reports || 0) + 1,
+        no_of_upvotes: (incident?.no_of_upvotes || 0) + 1,
+      })
+      .eq('incident_id', incidentId);
+
+    if (updateError) throw updateError;
+
+    // Record the upvote
+    const { error: upvoteError } = await supabase
+      .from('incident_upvotes')
+      .insert([
+        {
+          user_id: userId,
+          incident_id: incidentId,
+        },
+      ]);
+
+    if (upvoteError) throw upvoteError;
+
+    // Recalculate priority with new counts
+    const priority = calculatePriority({
+      severity: incident.severity || 5,
+      reportCount: (incident.no_of_upvotes || 0) + 1,
+      latitude: incident.latitude,
+      longitude: incident.longitude,
+      reportDate: incident.report_date,
+    });
+
+    await supabase
+      .from('incident')
+      .update({
+        priority_score: priority.priorityScore,
+        priority_level: priority.priorityLevel,
+      })
+      .eq('incident_id', incidentId);
+
+    console.log("Report added to existing incident, priority recalculated:", priority);
+    return true;
+  } catch (err) {
+    console.error("Error in addReportToIncident:", err);
+    throw err;
+  }
 }

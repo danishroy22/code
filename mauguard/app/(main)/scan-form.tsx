@@ -5,6 +5,7 @@ import * as Location from "expo-location";
 import * as FileSystem from 'expo-file-system/legacy';
 import { useLocalSearchParams, router } from "expo-router";
 import Button from "../../components/Button";
+import { findNearbyIncident } from "../../lib/incidentService";
 
 type Category = "Pothole" | "Water" | "Electricity" | null;
 
@@ -58,6 +59,10 @@ export default function ScanForm() {
         
         // Send to CLIP API for severity analysis
         try {
+          console.log('📡 Calling CLIP API for severity analysis...');
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+          
           const response = await fetch('http://192.168.100.152:5000/analyze-severity', {
             method: 'POST',
             headers: {
@@ -66,23 +71,40 @@ export default function ScanForm() {
             body: JSON.stringify({
               image: base64Image,
             }),
+            signal: controller.signal,
           });
+          
+          clearTimeout(timeoutId);
           
           if (response.ok) {
             const result = await response.json();
-            severityAi = result.severity_ai;
+            severityAi = result.severity_ai || 5;
             severityDescription = result.description;
             console.log(`📊 Severity: ${severityAi}/5 (${Math.round(result.confidence * 100)}%)`);
             console.log(`📝 Description: ${severityDescription}`);
           } else {
             console.warn('Failed to get severity from CLIP API:', response.status);
+            severityAi = 5; // Default to medium severity
           }
         } catch (apiError) {
-          console.warn('CLIP API error (continuing without severity):', apiError);
+          if (apiError instanceof Error && apiError.name === 'AbortError') {
+            console.warn('⏱️ CLIP API timeout after 5s - using default severity');
+          } else {
+            console.warn('⚠️ CLIP API error:', apiError);
+          }
+          severityAi = 5; // Default to medium severity if API fails
         }
       }
       
-      // Navigate to confirm screen with severity
+      // Check for nearby duplicate incidents
+      const nearbyIncident = await findNearbyIncident(
+        coords!.latitude,
+        coords!.longitude,
+        category!,
+        0.025 // 25 meters radius
+      );
+      
+      // Navigate to confirm screen with severity and potential duplicate
       setTimeout(() => {
         setBusy(false);
         router.push({
@@ -94,6 +116,14 @@ export default function ScanForm() {
             lat: coords?.latitude.toString(),
             lng: coords?.longitude.toString(),
             severity: severityAi.toString(),
+            // If duplicate found, pass its data
+            duplicateId: nearbyIncident?.id || '',
+            duplicateTitle: nearbyIncident?.title || '',
+            duplicateAddress: nearbyIncident?.address || '',
+            duplicateReports: nearbyIncident?.number_of_reports?.toString() || '',
+            duplicateUpvotes: nearbyIncident?.no_of_upvotes?.toString() || '',
+            duplicateImage: nearbyIncident?.thumbnail || '',
+            duplicateDate: nearbyIncident?.report_date || '',
           },
         });
       }, 600);

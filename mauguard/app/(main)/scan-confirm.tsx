@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import IncidentCard from "../../components/IncidentCard";
 import Button from "../../components/Button";
-import { createIncident } from "../../lib/incidentService";
+import { createIncident, addReportToIncident } from "../../lib/incidentService";
 import { useAuth } from "../../lib/AuthContext";
 
 export default function ScanConfirm() {
@@ -12,9 +12,52 @@ export default function ScanConfirm() {
   const router = useRouter();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
-  const { uri, title, type, lat = "0", lng = "0", severity = "0" } = useLocalSearchParams<{
-    uri: string; title: string; type: string; lat?: string; lng?: string; severity?: string;
+  const { 
+    uri, 
+    title, 
+    type, 
+    lat = "0", 
+    lng = "0", 
+    severity = "0",
+    duplicateId = '',
+    duplicateTitle = '',
+    duplicateAddress = '',
+    duplicateReports = '0',
+    duplicateUpvotes = '0',
+    duplicateImage = '',
+    duplicateDate = '',
+  } = useLocalSearchParams<{
+    uri: string; 
+    title: string; 
+    type: string; 
+    lat?: string; 
+    lng?: string; 
+    severity?: string;
+    duplicateId?: string;
+    duplicateTitle?: string;
+    duplicateAddress?: string;
+    duplicateReports?: string;
+    duplicateUpvotes?: string;
+    duplicateImage?: string;
+    duplicateDate?: string;
   }>();
+
+  const hasDuplicate = !!duplicateId;
+
+  // Calculate age from date
+  const calculateAge = (dateString: string): string => {
+    if (!dateString) return 'Unknown';
+    const now = new Date();
+    const date = new Date(dateString);
+    const diffMs = now.getTime() - date.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    
+    if (diffDays === 0) return "Today";
+    if (diffDays === 1) return "1 day ago";
+    if (diffDays < 7) return `${diffDays} days ago`;
+    if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+    return `${Math.floor(diffDays / 30)} months ago`;
+  };
 
   const saveIncident = async () => {
     if (!uri || !title || !type || !lat || !lng) {
@@ -58,11 +101,41 @@ export default function ScanConfirm() {
   };
 
   const goYes = async () => {
-    await saveIncident();
+    if (!user?.id) {
+      Alert.alert("Error", "You must be logged in to report incidents");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      if (hasDuplicate) {
+        // Add report to existing incident
+        await addReportToIncident(user.id, duplicateId as string);
+        
+        router.push({
+          pathname: "/(main)/scan-success",
+          params: { 
+            mode: "added",
+            uri: duplicateImage, 
+            title: duplicateTitle, 
+            type: duplicateAddress,
+          },
+        });
+      } else {
+        // This shouldn't happen, but fallback to creating new
+        await saveIncident();
+      }
+    } catch (error) {
+      console.error("Failed to add report:", error);
+      Alert.alert("Error", "Failed to add report. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const goNo = async () => {
-    // Save incident even if user says it doesn't match existing one
+    // User says it doesn't match - create new incident
     await saveIncident();
   };
 
@@ -77,41 +150,84 @@ export default function ScanConfirm() {
       >
         {/* Title */}
         <Text style={styles.title}>
-          Does your report{"\n"}match this one?
+          {hasDuplicate ? "Does your report\nmatch this one?" : "Confirm your\nreport"}
         </Text>
 
-        {/* Existing incident card */}
-        <IncidentCard
-          image={require("../../assets/images/faultywire.png")}
-          title="Faulty Wire"
-          age="1 day old"
-          location="Royal Rd, Ernest Florent"
-          reports={28}
-          upvotes={208}
-          upvoted={true}
-          onUpvote={() => {}}
-        />
+        {hasDuplicate ? (
+          <>
+            {/* Existing incident card - show duplicate */}
+            <IncidentCard
+              image={duplicateImage ? { uri: duplicateImage } : require("../../assets/images/faultywire.png")}
+              title={duplicateTitle}
+              age={calculateAge(duplicateDate)}
+              location={duplicateAddress}
+              reports={parseInt(duplicateReports)}
+              upvotes={parseInt(duplicateUpvotes)}
+              upvoted={false}
+              onUpvote={() => {}}
+            />
 
-        {/* Buttons */}
-        <View style={styles.buttonContainer}>
-          <Button
-            variant="primary"
-            onPress={goYes}
-            style={styles.button}
-            disabled={loading}
-          >
-            {loading ? "Saving..." : "Yes, add my report"}
-          </Button>
+            {/* Buttons for duplicate */}
+            <View style={styles.buttonContainer}>
+              <Button
+                variant="primary"
+                onPress={goYes}
+                style={styles.button}
+                disabled={loading}
+              >
+                {loading ? "Adding..." : "Yes, add my report"}
+              </Button>
 
-          <Button
-            variant="secondary"
-            onPress={goNo}
-            style={styles.button}
-            disabled={loading}
-          >
-            {loading ? "Saving..." : "No"}
-          </Button>
-        </View>
+              <Button
+                variant="secondary"
+                onPress={goNo}
+                style={styles.button}
+                disabled={loading}
+              >
+                {loading ? "Saving..." : "No, create new"}
+              </Button>
+            </View>
+          </>
+        ) : (
+          <>
+            {/* No duplicate found - show new report preview */}
+            <IncidentCard
+              image={{ uri }}
+              title={title}
+              age="Just now"
+              location={type}
+              reports={1}
+              upvotes={1}
+              upvoted={true}
+              onUpvote={() => {}}
+            />
+
+            <Text style={styles.infoText}>
+              No similar reports found nearby. This will be created as a new incident.
+            </Text>
+
+            {/* Buttons for new report */}
+            <View style={styles.buttonContainer}>
+              <Button
+                variant="primary"
+                onPress={saveIncident}
+                style={styles.button}
+                disabled={loading}
+              >
+                {loading ? "Saving..." : "Confirm & Save"}
+              </Button>
+
+              <Button
+                variant="secondary"
+                onPress={() => router.back()}
+                style={styles.button}
+                disabled={loading}
+              >
+                Cancel
+              </Button>
+            </View>
+          </>
+        )}
       </View>
     </View>
   );
@@ -126,6 +242,14 @@ const styles = StyleSheet.create({
     color: "#111111",
     marginBottom: 20,
     lineHeight: 38,
+  },
+  infoText: {
+    fontFamily: "Figtree-Medium",
+    fontSize: 14,
+    color: "#737373",
+    textAlign: "center",
+    marginTop: 20,
+    paddingHorizontal: 20,
   },
   buttonContainer: {
     marginTop: 80,

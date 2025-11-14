@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { View, Image, Text, StatusBar, SafeAreaView, ActivityIndicator } from "react-native";
+import { View, Image, Text, StatusBar, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { Asset } from "expo-asset";
@@ -34,7 +35,7 @@ export default function Splash() {
   const { user, loading: authLoading } = useAuth();
   const [isReady, setIsReady] = useState(false);
 
-  console.log("Splash - isReady:", isReady, "authLoading:", authLoading, "user:", user ? "exists" : "null");
+  console.log("🎨 Splash - isReady:", isReady, "authLoading:", authLoading, "user:", user ? user.id : "null");
 
   useEffect(() => {
     async function loadResourcesAndNavigate() {
@@ -62,7 +63,7 @@ export default function Splash() {
   // Navigate based on auth state once ready
   useEffect(() => {
     if (isReady && !authLoading) {
-      console.log("Navigating... User:", user ? "logged in" : "not logged in");
+      console.log("🚀 Navigating... User:", user ? user.id : "not logged in");
       if (user) {
         // User is logged in, go to main app
         router.replace("/(main)/(tabs)/home");
@@ -70,20 +71,10 @@ export default function Splash() {
         // No user, go to onboarding
         router.replace("/onboarding/step1");
       }
+    } else {
+      console.log("⏳ Waiting - isReady:", isReady, "authLoading:", authLoading);
     }
   }, [isReady, authLoading, user]);
-
-  // Fallback timeout - navigate after 3 seconds regardless
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      if (!isReady || authLoading) {
-        console.log("Timeout reached, forcing navigation");
-        router.replace("/onboarding/step1");
-      }
-    }, 3000);
-
-    return () => clearTimeout(timeout);
-  }, []);
 
   return (
     <SafeAreaView

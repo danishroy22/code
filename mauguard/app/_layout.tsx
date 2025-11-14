@@ -22,31 +22,29 @@ export default function RootLayout() {
     }
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) {
-    return null;
-  }
-
   return (
     <AuthProvider>
-      <Stack
-        screenOptions={{
-          gestureEnabled: true,
-          gestureDirection: 'horizontal',
-          contentStyle: { backgroundColor: "#FFFFFF" }
-        }}
-      >
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen 
-          name="(auth)" 
-          options={{ 
-            headerShown: false,
-            presentation: 'card',
-            animation: 'slide_from_right',
-          }} 
-        />
-        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-        <Stack.Screen name="(main)" options={{ headerShown: false }} />
-      </Stack>
+      {!fontsLoaded ? null : (
+        <Stack
+          screenOptions={{
+            gestureEnabled: true,
+            gestureDirection: 'horizontal',
+            contentStyle: { backgroundColor: "#FFFFFF" }
+          }}
+        >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen 
+            name="(auth)" 
+            options={{ 
+              headerShown: false,
+              presentation: 'card',
+              animation: 'slide_from_right',
+            }} 
+          />
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+          <Stack.Screen name="(main)" options={{ headerShown: false }} />
+        </Stack>
+      )}
     </AuthProvider>
   );
 }

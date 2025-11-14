@@ -1,0 +1,796 @@
+-- Populate database with test incidents for route testing
+-- Run this in Supabase SQL Editor
+
+-- Insert sample incidents across Mauritius for testing the routing system
+INSERT INTO incident (
+  title,
+  thumbnail,
+  address,
+  latitude,
+  longitude,
+  number_of_reports,
+  no_of_upvotes,
+  report_date,
+  severity,
+  status,
+  priority_score,
+  priority_level
+) VALUES
+  -- Port Louis area (CWA/CEB/RDA zones)
+  (
+    'Major water pipe burst on Royal Road',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Royal Road, Port Louis',
+    -20.1609,
+    57.5012,
+    45,
+    38,
+    NOW() - INTERVAL '2 days',
+    8.5,
+    'new',
+    7.8,
+    'High'
+  ),
+  (
+    'Exposed electrical cables near market',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Central Market, Port Louis',
+    -20.1644,
+    57.5050,
+    32,
+    28,
+    NOW() - INTERVAL '1 day',
+    7.2,
+    'new',
+    6.9,
+    'Medium'
+  ),
+  (
+    'Large pothole causing traffic jam',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Motorway M1, Port Louis',
+    -20.1580,
+    57.4980,
+    67,
+    54,
+    NOW() - INTERVAL '5 days',
+    9.0,
+    'new',
+    8.5,
+    'High'
+  ),
+  
+  -- Curepipe area
+  (
+    'Water leak on main street',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Royal Road, Curepipe',
+    -20.3235,
+    57.5424,
+    28,
+    22,
+    NOW() - INTERVAL '3 days',
+    6.5,
+    'new',
+    6.2,
+    'Medium'
+  ),
+  (
+    'Dangerous pothole near school',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Elizabeth Avenue, Curepipe',
+    -20.3180,
+    57.5380,
+    41,
+    35,
+    NOW() - INTERVAL '1 week',
+    8.0,
+    'new',
+    7.5,
+    'High'
+  ),
+  
+  -- Quatre Bornes area
+  (
+    'Power outage - damaged transformer',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'St Jean Road, Quatre Bornes',
+    -20.2658,
+    57.4789,
+    19,
+    15,
+    NOW() - INTERVAL '12 hours',
+    7.8,
+    'new',
+    7.0,
+    'High'
+  ),
+  (
+    'Multiple potholes on residential street',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Avenue Victoria, Quatre Bornes',
+    -20.2620,
+    57.4750,
+    23,
+    18,
+    NOW() - INTERVAL '4 days',
+    5.5,
+    'new',
+    5.8,
+    'Medium'
+  ),
+  
+  -- Vacoas area
+  (
+    'Burst water main flooding street',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Avenue Berthaud, Vacoas',
+    -20.2980,
+    57.4783,
+    52,
+    44,
+    NOW() - INTERVAL '6 hours',
+    9.5,
+    'new',
+    8.9,
+    'High'
+  ),
+  
+  -- Beau Bassin area
+  (
+    'Hanging electrical wires after storm',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Royal Road, Beau Bassin',
+    -20.2531,
+    57.4664,
+    16,
+    12,
+    NOW() - INTERVAL '2 days',
+    6.8,
+    'new',
+    6.3,
+    'Medium'
+  ),
+  
+  -- Rose Hill area
+  (
+    'Severe road damage from heavy rain',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Vandermeersch Street, Rose Hill',
+    -20.2317,
+    57.4789,
+    34,
+    29,
+    NOW() - INTERVAL '3 days',
+    7.5,
+    'new',
+    7.1,
+    'High'
+  ),
+  
+  -- Mahebourg area
+  (
+    'Water leak near historic monument',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Main Road, Mahebourg',
+    -20.4081,
+    57.7000,
+    11,
+    8,
+    NOW() - INTERVAL '5 days',
+    5.0,
+    'new',
+    4.8,
+    'Medium'
+  ),
+  
+  -- Flacq area
+  (
+    'Deep pothole on highway',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Royal Road, Centre de Flacq',
+    -20.1833,
+    57.7167,
+    27,
+    21,
+    NOW() - INTERVAL '1 week',
+    6.2,
+    'new',
+    5.5,
+    'Medium'
+  ),
+  (
+    'Damaged power pole leaning',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Market Road, Flacq',
+    -20.1900,
+    57.7200,
+    14,
+    10,
+    NOW() - INTERVAL '4 days',
+    7.0,
+    'new',
+    6.0,
+    'Medium'
+  ),
+  
+  -- Grand Baie area
+  (
+    'Road subsidence near tourist area',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Coastal Road, Grand Baie',
+    -20.0116,
+    57.5803,
+    38,
+    31,
+    NOW() - INTERVAL '2 days',
+    8.2,
+    'new',
+    7.6,
+    'High'
+  ),
+  
+  -- Pamplemousses area
+  (
+    'Broken water valve causing waste',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Royal Road, Pamplemousses',
+    -20.1005,
+    57.5702,
+    9,
+    6,
+    NOW() - INTERVAL '8 days',
+    4.5,
+    'new',
+    4.2,
+    'Medium'
+  ),
+  
+  -- Additional high-priority incidents for route optimization testing
+  (
+    'Emergency: Sewer overflow on main road',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Sir Seewoosagur Ramgoolam Street, Port Louis',
+    -20.1625,
+    57.5080,
+    89,
+    76,
+    NOW() - INTERVAL '4 hours',
+    9.8,
+    'new',
+    9.2,
+    'High'
+  ),
+  (
+    'Multiple potholes causing accidents',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'M2 Highway, Phoenix',
+    -20.2880,
+    57.4910,
+    58,
+    49,
+    NOW() - INTERVAL '1 day',
+    8.8,
+    'new',
+    8.3,
+    'High'
+  ),
+  (
+    'Street flooding from broken pipe',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Desforges Street, Rose Belle',
+    -20.4090,
+    57.6040,
+    22,
+    17,
+    NOW() - INTERVAL '6 days',
+    6.0,
+    'new',
+    5.4,
+    'Medium'
+  ),
+  (
+    'Fallen power lines blocking road',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Trunk Road, Goodlands',
+    -20.0370,
+    57.6440,
+    25,
+    20,
+    NOW() - INTERVAL '18 hours',
+    9.2,
+    'new',
+    8.1,
+    'High'
+  ),
+  (
+    'Cracked road surface near junction',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Trunk Road, Terre Rouge',
+    -20.1250,
+    57.5260,
+    31,
+    26,
+    NOW() - INTERVAL '5 days',
+    6.8,
+    'new',
+    6.5,
+    'Medium'
+  ),
+  
+  -- South Region
+  (
+    'Major water main break flooding homes',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Coastal Road, Souillac',
+    -20.5190,
+    57.5260,
+    44,
+    37,
+    NOW() - INTERVAL '8 hours',
+    9.1,
+    'new',
+    8.4,
+    'High'
+  ),
+  (
+    'Dangerous pothole cluster on highway',
+    'https://images.usplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'A10 Highway, Rivière des Anguilles',
+    -20.4800,
+    57.5650,
+    29,
+    24,
+    NOW() - INTERVAL '3 days',
+    7.3,
+    'new',
+    6.8,
+    'Medium'
+  ),
+  (
+    'Electrical pole damaged by vehicle',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Main Road, Chemin Grenier',
+    -20.4870,
+    57.4950,
+    18,
+    14,
+    NOW() - INTERVAL '1 day',
+    8.0,
+    'new',
+    7.2,
+    'High'
+  ),
+  
+  -- North Region
+  (
+    'Burst pipe causing beach erosion',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Coastal Road, Trou aux Biches',
+    -20.0380,
+    57.5450,
+    36,
+    30,
+    NOW() - INTERVAL '10 hours',
+    8.6,
+    'new',
+    7.9,
+    'High'
+  ),
+  (
+    'Road collapse near cemetery',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Cemetery Road, Grand Gaube',
+    -19.9950,
+    57.6600,
+    21,
+    16,
+    NOW() - INTERVAL '2 days',
+    7.8,
+    'new',
+    7.0,
+    'High'
+  ),
+  (
+    'Power transformer sparking dangerously',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Royal Road, Cap Malheureux',
+    -19.9850,
+    57.6150,
+    27,
+    22,
+    NOW() - INTERVAL '6 hours',
+    9.3,
+    'new',
+    8.6,
+    'High'
+  ),
+  (
+    'Multiple potholes near sugar factory',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Factory Road, Mapou',
+    -20.0250,
+    57.6850,
+    13,
+    9,
+    NOW() - INTERVAL '1 week',
+    5.2,
+    'new',
+    4.7,
+    'Medium'
+  ),
+  
+  -- East Region
+  (
+    'Sewage leak near coastal hotel',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Coastal Road, Belle Mare',
+    -20.2000,
+    57.7650,
+    51,
+    43,
+    NOW() - INTERVAL '12 hours',
+    9.0,
+    'new',
+    8.5,
+    'High'
+  ),
+  (
+    'Damaged road after flooding',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'B28 Road, Trou d''Eau Douce',
+    -20.2400,
+    57.7850,
+    19,
+    15,
+    NOW() - INTERVAL '4 days',
+    6.5,
+    'new',
+    5.9,
+    'Medium'
+  ),
+  (
+    'Underground cable exposed by rain',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Lagon Road, Poste Lafayette',
+    -20.1150,
+    57.7400,
+    24,
+    19,
+    NOW() - INTERVAL '2 days',
+    7.7,
+    'new',
+    7.1,
+    'High'
+  ),
+  (
+    'Water pipe leak in residential area',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Avenue des Cocotiers, Pointe aux Piments',
+    -20.0550,
+    57.5200,
+    16,
+    12,
+    NOW() - INTERVAL '5 days',
+    5.8,
+    'new',
+    5.3,
+    'Medium'
+  ),
+  
+  -- West Region
+  (
+    'Major pothole on tourist route',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Coastal Road, Flic en Flac',
+    -20.2800,
+    57.3650,
+    47,
+    39,
+    NOW() - INTERVAL '1 day',
+    8.4,
+    'new',
+    7.8,
+    'High'
+  ),
+  (
+    'Power outage affecting businesses',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Royal Road, Tamarin',
+    -20.3200,
+    57.3700,
+    33,
+    28,
+    NOW() - INTERVAL '8 hours',
+    8.9,
+    'new',
+    8.2,
+    'High'
+  ),
+  (
+    'Broken water hydrant flooding street',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Main Street, Albion',
+    -20.2100,
+    57.4050,
+    26,
+    21,
+    NOW() - INTERVAL '15 hours',
+    7.5,
+    'new',
+    7.0,
+    'High'
+  ),
+  (
+    'Road subsidence near beach',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Wolmar Road, Wolmar',
+    -20.3000,
+    57.3550,
+    20,
+    16,
+    NOW() - INTERVAL '3 days',
+    6.9,
+    'new',
+    6.3,
+    'Medium'
+  ),
+  
+  -- Central Plateau
+  (
+    'Deep pothole near market',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Market Road, Moka',
+    -20.2200,
+    57.4950,
+    28,
+    23,
+    NOW() - INTERVAL '6 days',
+    6.2,
+    'new',
+    5.7,
+    'Medium'
+  ),
+  (
+    'Hanging power lines after storm',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'University Road, Réduit',
+    -20.2350,
+    57.4900,
+    22,
+    18,
+    NOW() - INTERVAL '20 hours',
+    7.9,
+    'new',
+    7.3,
+    'High'
+  ),
+  (
+    'Water leak from aging infrastructure',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Boulevard Road, Montagne Longue',
+    -20.1550,
+    57.5850,
+    15,
+    11,
+    NOW() - INTERVAL '1 week',
+    5.5,
+    'new',
+    5.0,
+    'Medium'
+  ),
+  (
+    'Multiple potholes on school route',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'School Road, Dagotière',
+    -20.2050,
+    57.5150,
+    35,
+    29,
+    NOW() - INTERVAL '4 days',
+    7.1,
+    'new',
+    6.7,
+    'Medium'
+  ),
+  
+  -- Southwest
+  (
+    'Collapsed drainage causing flooding',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Savanne Road, Surinam',
+    -20.5050,
+    57.4850,
+    17,
+    13,
+    NOW() - INTERVAL '2 days',
+    7.4,
+    'new',
+    6.6,
+    'Medium'
+  ),
+  (
+    'Dangerous road crack near clinic',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Main Road, Chamouny',
+    -20.4950,
+    57.4550,
+    12,
+    9,
+    NOW() - INTERVAL '5 days',
+    6.0,
+    'new',
+    5.4,
+    'Medium'
+  ),
+  
+  -- Northeast
+  (
+    'Electrical fault near hospital',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Hospital Road, Poudre d''Or',
+    -20.0650,
+    57.6950,
+    41,
+    34,
+    NOW() - INTERVAL '9 hours',
+    8.7,
+    'new',
+    8.1,
+    'High'
+  ),
+  (
+    'Severe pothole cluster after rain',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'B13 Road, Rivière du Rempart',
+    -20.0550,
+    57.6550,
+    30,
+    25,
+    NOW() - INTERVAL '1 day',
+    7.6,
+    'new',
+    7.1,
+    'High'
+  ),
+  (
+    'Water main leak affecting supply',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Arsenal Road, Arsenal',
+    -20.0900,
+    57.6700,
+    23,
+    18,
+    NOW() - INTERVAL '3 days',
+    6.7,
+    'new',
+    6.1,
+    'Medium'
+  ),
+  
+  -- Southeast
+  (
+    'Road damage from heavy trucks',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Factory Road, Union Park',
+    -20.3400,
+    57.6350,
+    19,
+    15,
+    NOW() - INTERVAL '6 days',
+    5.9,
+    'new',
+    5.4,
+    'Medium'
+  ),
+  (
+    'Broken power pole leaning',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Plaine Magnien Road, Plaine Magnien',
+    -20.4250,
+    57.6700,
+    25,
+    20,
+    NOW() - INTERVAL '18 hours',
+    8.1,
+    'new',
+    7.5,
+    'High'
+  ),
+  (
+    'Emergency water leak near airport',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Airport Road, Plaisance',
+    -20.4300,
+    57.6850,
+    62,
+    52,
+    NOW() - INTERVAL '5 hours',
+    9.4,
+    'new',
+    8.8,
+    'High'
+  ),
+  
+  -- Additional scattered locations
+  (
+    'Pothole on bridge approach',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Bridge Road, Midlands',
+    -20.2650,
+    57.5650,
+    14,
+    11,
+    NOW() - INTERVAL '1 week',
+    5.3,
+    'new',
+    4.9,
+    'Medium'
+  ),
+  (
+    'Cable junction box damaged',
+    'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=400',
+    'Junction Road, Bel Air',
+    -20.1750,
+    57.6250,
+    18,
+    14,
+    NOW() - INTERVAL '2 days',
+    6.6,
+    'new',
+    6.0,
+    'Medium'
+  ),
+  (
+    'Sinkhole forming on main road',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Royal Road, Verdun',
+    -20.2100,
+    57.5950,
+    38,
+    31,
+    NOW() - INTERVAL '10 hours',
+    8.8,
+    'new',
+    8.2,
+    'High'
+  ),
+  (
+    'Water pressure issue - pipe leak',
+    'https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=400',
+    'Village Road, Bon Accueil',
+    -20.1450,
+    57.6050,
+    11,
+    8,
+    NOW() - INTERVAL '4 days',
+    4.8,
+    'new',
+    4.4,
+    'Medium'
+  ),
+  (
+    'Road surface deterioration',
+    'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=400',
+    'Motorway M3, St Pierre',
+    -20.2200,
+    57.5200,
+    45,
+    37,
+    NOW() - INTERVAL '2 days',
+    7.2,
+    'new',
+    6.9,
+    'Medium'
+  );
+
+-- Verify the data was inserted
+SELECT 
+  title,
+  address,
+  priority_level,
+  priority_score,
+  no_of_upvotes
+FROM incident
+ORDER BY priority_score DESC
+LIMIT 10;
