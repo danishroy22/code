@@ -131,11 +131,15 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     const equityBoost = calculateEquityBoost(incident.latitude, incident.longitude);
     
     // Calculate upvote weight (1 upvote for auto-upvote on creation)
+    console.log("📊 UPVOTE WEIGHT CALCULATION STEP:");
+    console.log(`  Input: upvotes = 1 (auto-upvote on creation)`);
     const upvoteWeight = calculateUpvoteWeight(1);
+    console.log(`  Formula: 1 + log10(1 + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
+    console.log(`  Result: ${upvoteWeight}/10`);
     
-    console.log(`⏱️ Time Weight: ${timeWeight}`);
-    console.log(`⚖️ Equity Boost: ${equityBoost}/10`);
-    console.log(`⬆️ Upvote Weight: ${upvoteWeight}/10`);
+    console.log("\n⏱️ Time Weight: " + timeWeight);
+    console.log("⚖️ Equity Boost: " + equityBoost + "/10");
+    console.log("⬆️ Upvote Weight: " + upvoteWeight + "/10");
     
     // Calculate priority with actual metrics from database
     const priority = calculatePriority({
@@ -146,7 +150,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       upvote_weight: upvoteWeight,
     });
     
-    console.log(`🎯 Priority Score: ${priority.priorityScore}/10 (${priority.priorityLevel})`);
+    console.log(`\n🎯 Priority Score: ${priority.priorityScore}/10 (${priority.priorityLevel})`);
     
     // Log the exact payload being sent to Supabase
     const incidentPayload = {
@@ -162,12 +166,13 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       location_importance: incident.location_importance || 0,
       time_weight: timeWeight,
       equity_boost: equityBoost,
+      upvote_weight: upvoteWeight,
       priority_score: priority.priorityScore,
       priority_level: priority.priorityLevel,
       status: 'new',
     };
     
-    console.log("📤 SUPABASE PAYLOAD:");
+    console.log("\n📤 SUPABASE PAYLOAD (Before Insert):");
     console.log(JSON.stringify(incidentPayload, null, 2));
     
     const { data, error } = await supabase
@@ -207,7 +212,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     console.log("Saved upvote_weight:", data.upvote_weight);
     console.log("Saved priority_score:", data.priority_score);
     console.log("Saved priority_level:", data.priority_level);
-
+    
     // Auto-upvote if user provided
     if (incident.userId) {
       try {
