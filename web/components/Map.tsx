@@ -57,6 +57,7 @@ interface Incident {
 
 interface RouteInfo {
   incident: string;
+  incidentId: string;
   org: Organization;
   base: string;
   distance: number;
@@ -122,11 +123,14 @@ export default function Map() {
   const map = useRef<mapboxgl.Map | null>(null);
   const [mounted, setMounted] = useState(false);
   const [mapReady, setMapReady] = useState(false);
-  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [notStartedIncidents, setNotStartedIncidents] = useState<Incident[]>([]);
+  const [inProgressIncidentsState, setInProgressIncidentsState] = useState<Incident[]>([]);
+  const [doneIncidentsState, setDoneIncidentsState] = useState<RouteInfo[]>([]);
   const [routes, setRoutes] = useState<RouteInfo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [navigationProgress, setNavigationProgress] = useState(0);
   const [isArrived, setIsArrived] = useState(false);
+  const [showRoutesModal, setShowRoutesModal] = useState(false);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
   const vehicleMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const navigationRef = useRef<NavigationState>({
@@ -140,7 +144,7 @@ export default function Map() {
   const driverMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const currentLocationRef = useRef<[number, number] | null>(null);
 
-  /* ---------- CLIENT-SIDE ONLY ---------- */
+  /* ---------- CLIENT MOUNT ---------- */
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -171,7 +175,25 @@ export default function Map() {
 
       if (error || !data) {
         console.warn('Using mock incidents fallback');
-        setIncidents(mockIncidents as any);
+        const mockData = mockIncidents as any;
+        console.log('Mock data length:', mockData.length);
+        console.log('Mock data:', mockData);
+        const notStarted = mockData.filter((i: any) => i.status === 'not_started');
+        const inProgress = mockData.filter((i: any) => i.status === 'in_progress');
+        const done = mockData.filter((i: any) => i.status === 'done');
+        console.log('Filtered - notStarted:', notStarted.length, 'inProgress:', inProgress.length, 'done:', done.length);
+        setNotStartedIncidents(notStarted);
+        setInProgressIncidentsState(inProgress);
+        setDoneIncidentsState(
+          done.map((inc: any) => ({
+            incident: inc.title,
+            incidentId: inc.id,
+            org: detectOrg(inc.type) || ('CWA' as Organization),
+            base: '',
+            distance: 0,
+            duration: 0,
+          }))
+        );
         return;
       }
 
@@ -187,9 +209,35 @@ export default function Map() {
         age: r.report_date
           ? new Date(r.report_date).toLocaleDateString()
           : 'Unknown',
-        status: 'reported',
+        status: (() => {
+          if (!r.status) return 'not_started';
+          const s = String(r.status).toLowerCase();
+          if (s === 'new' || s === 'pending') return 'not_started';
+          if (s === 'in progress' || s === 'inprogress' || s === 'processing') return 'in_progress';
+          if (s === 'completed' || s === 'complete' || s === 'resolved') return 'done';
+          return r.status;
+        })(),
       }));
-      setIncidents(mapped);
+
+      const notStarted = mapped.filter((i) => i.status === 'not_started');
+      const inProgress = mapped.filter((i) => i.status === 'in_progress');
+      const done = mapped.filter((i) => i.status === 'done');
+
+      setNotStartedIncidents(notStarted);
+      setInProgressIncidentsState(inProgress);
+      setDoneIncidentsState((prev) => {
+        const newOnes = done
+          .map((inc) => ({
+            incident: inc.title,
+            incidentId: inc.id,
+            org: detectOrg(inc.type) || ('CWA' as Organization),
+            base: '',
+            distance: 0,
+            duration: 0,
+          }))
+          .filter((c) => !prev.some((p) => p.incidentId === c.incidentId));
+        return [...prev, ...newOnes];
+      });
     }
     fetchIncidents();
   }, []);
@@ -224,21 +272,29 @@ export default function Map() {
 
   /* ---------- DRAW INCIDENTS ---------- */
   useEffect(() => {
-    if (!mapReady || !map.current || incidents.length === 0) return;
+    if (!mapReady || !map.current) return;
 
-    // only add once
-    if (markersRef.current.length > 0) return;
+    // Clear existing markers
+    markersRef.current.forEach((m) => m.remove());
+    markersRef.current = [];
 
-    incidents.forEach((inc) => {
+    const allIncidents = [...notStartedIncidents, ...inProgressIncidentsState];
+
+    if (allIncidents.length === 0) return;
+
+    allIncidents.forEach((inc) => {
       const org = detectOrg(inc.type);
       const color = org ? ORG_COLOR[org] : '#999';
+      const isInProgress = inc.status === 'in_progress';
 
       const el = document.createElement('div');
+      const boxShadow = isInProgress ? `0 0 16px ${color}cc, inset 0 0 8px ${color}60` : `0 0 10px ${color}90`;
       el.style.cssText = `
         width: 22px; height: 22px; background:${color};
-        border: 2px solid white; border-radius: 50%;
-        box-shadow: 0 0 10px ${color}90;
+        border: ${isInProgress ? '3px' : '2px'} solid white; border-radius: 50%;
+        box-shadow: ${boxShadow};
         cursor: pointer;
+        ${isInProgress ? 'animation: pulse 1.5s infinite;' : ''}
       `;
 
       const popup = new mapboxgl.Popup({ offset: 24 }).setHTML(incidentPopup(inc));
@@ -246,19 +302,34 @@ export default function Map() {
         .setLngLat(inc.coordinates)
         .setPopup(popup)
         .addTo(map.current!);
+      (marker as any).incidentId = inc.id;
       markersRef.current.push(marker);
     });
-  }, [mapReady, incidents]);
+  }, [mapReady, notStartedIncidents, inProgressIncidentsState]);
 
   /* ---------- COMPUTE OPTIMIZED ROUTES ---------- */
   async function computeRoutes() {
-    if (!map.current) return;
+    if (!map.current) {
+      console.warn('Map not ready');
+      return;
+    }
+    console.log('notStartedIncidents:', notStartedIncidents.length);
+    console.log('inProgressIncidentsState:', inProgressIncidentsState.length);
+    console.log('notStartedIncidents data:', notStartedIncidents);
+    console.log('inProgressIncidentsState data:', inProgressIncidentsState);
+    
     setIsLoading(true);
     const allRoutes: RouteInfo[] = [];
+    const allActiveIncidents = [...notStartedIncidents, ...inProgressIncidentsState];
 
-    for (const inc of incidents) {
+    console.log('Computing routes for incidents:', allActiveIncidents.length);
+
+    for (const inc of allActiveIncidents) {
       const org = detectOrg(inc.type);
-      if (!org) continue;
+      if (!org) {
+        console.warn('Could not detect org for:', inc.type);
+        continue;
+      }
       const bases = BASES[org];
 
       let nearest: any = bases[0];
@@ -277,6 +348,7 @@ export default function Map() {
       try {
         const res = await fetch(url);
         const data = await res.json();
+        console.log('OSRM response:', data.code);
         if (data.code === 'Ok') {
           const route = data.routes[0];
           const id = `route-${org}-${inc.id}`;
@@ -304,6 +376,7 @@ export default function Map() {
 
           allRoutes.push({
             incident: inc.title,
+            incidentId: inc.id,
             org,
             base: nearest.name,
             distance: route.distance / 1000,
@@ -318,6 +391,7 @@ export default function Map() {
       }
     }
 
+    console.log('Routes computed:', allRoutes.length);
     setRoutes(allRoutes);
     setIsLoading(false);
   }
@@ -531,25 +605,96 @@ export default function Map() {
 
   return (
     <>
+      {/* Floating Button - Only visible when drawer is closed */}
+      {!showRoutesModal && (
+        <button
+          onClick={() => setShowRoutesModal(true)}
+          style={{
+            position: 'fixed',
+            top: 100,
+            right: 20,
+            zIndex: 15,
+            width: 56,
+            height: 56,
+            borderRadius: '50%',
+            backgroundColor: '#FF9500',
+            border: 'none',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 28,
+            boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+            transition: 'transform 0.2s, box-shadow 0.2s',
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.transform = 'scale(1.1)';
+            e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.4)';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.transform = 'scale(1)';
+            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
+          }}
+          title="Routing Options"
+        >
+          🗺️
+        </button>
+      )}
+
+      {/* Right Drawer */}
       <div
-        suppressHydrationWarning
+        id="routes-drawer"
         style={{
-          position: 'absolute',
-          top: 20,
-          left: 20,
-          zIndex: 10,
+          position: 'fixed',
+          top: 0,
+          right: 0,
+          width: typeof window !== 'undefined' && window.innerWidth < 768 ? '100%' : 380,
+          height: '100vh',
           backgroundColor: '#1f2235',
-          border: '1px solid rgba(255,255,255,0.15)',
-          borderRadius: 10,
-          padding: 16,
-          minWidth: 340,
+          borderLeft: '1px solid rgba(255,255,255,0.1)',
+          transform: showRoutesModal ? 'translateX(0)' : 'translateX(100%)',
+          transition: 'transform 0.3s ease',
+          zIndex: 20,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          padding: 20,
           fontFamily: 'Figtree, sans-serif',
           color: '#fff',
-          boxShadow: '0 8px 20px rgba(0,0,0,0.35)',
-          maxHeight: '90vh',
-          overflowY: 'auto',
         }}
       >
+        {/* Close Button */}
+        <button
+          onClick={() => setShowRoutesModal(false)}
+          style={{
+            position: 'absolute',
+            top: 20,
+            right: 20,
+            background: 'rgba(255,255,255,0.1)',
+            border: 'none',
+            color: '#fff',
+            fontSize: 24,
+            cursor: 'pointer',
+            width: 36,
+            height: 36,
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.2s',
+            zIndex: 30,
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.background = 'rgba(255,255,255,0.1)';
+          }}
+        >
+          ✕
+        </button>
+
+        <div style={{ marginTop: 40 }} />
+
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span
             style={{
@@ -565,7 +710,7 @@ export default function Map() {
         <button
           onClick={computeRoutes}
           style={{
-            marginTop: 10,
+            marginTop: 16,
             width: '100%',
             padding: '10px 14px',
             borderRadius: 6,
@@ -574,6 +719,13 @@ export default function Map() {
             background: '#FF9500',
             color: '#1f2235',
             cursor: 'pointer',
+            transition: 'opacity 0.2s',
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.opacity = '0.9';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.opacity = '1';
           }}
         >
           {isLoading ? 'Computing...' : 'Compute Routes'}
@@ -590,6 +742,13 @@ export default function Map() {
             border: '1px solid rgba(255,107,107,0.3)',
             color: '#FF6B6B',
             cursor: 'pointer',
+            transition: 'all 0.2s',
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.background = 'rgba(255,107,107,0.25)';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.background = 'rgba(255,107,107,0.15)';
           }}
         >
           Clear Routes
@@ -615,7 +774,7 @@ export default function Map() {
 
         {/* Summary */}
         {routes.length > 0 && (
-          <div style={{ marginTop: 10 }} suppressHydrationWarning>
+          <div style={{ marginTop: 10 }}>
             <h4 style={{ color: '#FF9500', margin: '6px 0' }}>Incident Assignments</h4>
             {routes.map((r, i) => {
               const isActive = navigationRef.current.activeRouteId === r.routeId;
@@ -641,10 +800,8 @@ export default function Map() {
 
                   {/* Shareable directions buttons */}
                   {(() => {
-                    // Get base coordinates
                     const baseCoords = BASES[r.org][0];
-                    const incidentCoords = routes.find(rt => rt.routeId === r.routeId)?.geometry?.coordinates[routes.find(rt => rt.routeId === r.routeId)?.geometry?.coordinates.length - 1];
-                    
+                    const incidentCoords = r.geometry?.coordinates[r.geometry?.coordinates.length - 1];
                     if (!baseCoords || !incidentCoords) return null;
 
                     const originLat = baseCoords.coords[1];
@@ -663,16 +820,22 @@ export default function Map() {
                             minWidth: 'calc(50% - 3px)',
                             padding: '6px 10px',
                             borderRadius: 4,
-                            background: ORG_COLOR[r.org],
-                            border: 'none',
-                            color: '#1f2235',
+                            background: '#2B3150',
+                            border: `1px solid ${ORG_COLOR[r.org]}`,
+                            color: '#fff',
                             fontWeight: 600,
                             fontSize: 11,
                             cursor: 'pointer',
-                            transition: 'opacity 0.2s',
+                            transition: 'all 0.2s',
                           }}
-                          onMouseOver={(e) => (e.currentTarget.style.opacity = '0.8')}
-                          onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
+                          onMouseOver={(e) => {
+                            e.currentTarget.style.background = ORG_COLOR[r.org];
+                            e.currentTarget.style.color = '#2B3150';
+                          }}
+                          onMouseOut={(e) => {
+                            e.currentTarget.style.background = '#2B3150';
+                            e.currentTarget.style.color = '#fff';
+                          }}
                         >
                           🌐 Google Maps
                         </button>
@@ -700,21 +863,80 @@ export default function Map() {
                         >
                           📋 Copy Link
                         </button>
-
-                        
                       </div>
                     );
                   })()}
+
+                  {/* Start Navigation Button */}
+                  <button
+                    onClick={() => startNavigation(r.routeId!)}
+                    style={{
+                      width: '100%',
+                      padding: '6px 10px',
+                      borderRadius: 4,
+                      background: ORG_COLOR[r.org],
+                      border: 'none',
+                      color: '#000',
+                      fontWeight: 600,
+                      fontSize: 11,
+                      cursor: 'pointer',
+                      marginTop: 10,
+                      transition: 'opacity 0.2s',
+                    }}
+                    onMouseOver={(e) => (e.currentTarget.style.opacity = '0.8')}
+                    onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
+                  >
+                    🚗 Start Navigation
+                  </button>
                 </div>
               );
             })}
           </div>
         )}
+
+        {/* Completed Incidents Section */}
+        {doneIncidentsState.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <h4 style={{ color: '#00FF88', margin: '6px 0' }}>Completed Incidents</h4>
+            {doneIncidentsState.map((c: RouteInfo, i: number) => (
+              <div
+                key={i}
+                style={{
+                  marginBottom: 12,
+                  lineHeight: 1.4,
+                  padding: 10,
+                  background: 'rgba(0,255,100,0.12)',
+                  borderRadius: 6,
+                  border: '1px solid #00FF88',
+                }}
+              >
+                <b style={{ color: '#00FF88' }}>{c.incident}</b>
+                <div style={{ fontSize: 13, marginTop: 4 }}>
+                  <span style={{ color: ORG_COLOR[c.org] }}>{c.org}</span> → {c.base}
+                </div>
+                <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
+                  {c.distance.toFixed(1)} km • {c.duration.toFixed(1)} min
+                </div>
+                <div style={{ fontSize: 12, color: '#00FF88', fontWeight: 600 }}>
+                  ✔ Completed
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div ref={mapContainer} className="w-full h-screen" suppressHydrationWarning />
+      <div ref={mapContainer} className="w-full h-full" />
 
-      <style jsx global suppressHydrationWarning>{`
+      <style jsx global>{`
+        @keyframes pulse {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.6;
+          }
+        }
         .mapboxgl-popup-content {
           padding: 0 !important;
           border: none !important;

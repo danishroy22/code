@@ -1,26 +1,27 @@
 export type IncidentType = 'pothole' | 'leak' | 'cable';
 
-export type IncidentStatus = 'reported' | 'validated' | 'in-progress' | 'resolved';
+export type IncidentStatus = 'not_started' | 'in_progress' | 'done';
 
 export interface Incident {
-  id: number;
+  incident_id: number;
   type: IncidentType;
   title: string;
   severity: number; // 1-10 scale (AI-assessed severity)
-  coordinates: [number, number]; // [longitude, latitude]
+  latitude: number;
+  longitude: number;
   image: string;
-  location: string;
-  reportCount: number;
-  upvotes: number;
-  age: string;
+  address: string;
+  number_of_reports: number;
+  no_of_upvotes: number;
+  age?: string;
   status: IncidentStatus;
-  reportDate?: string; // ISO date string
+  report_date: string; // ISO date string
   
   // Priority calculation fields (computed)
-  priorityScore?: number; // 0-10 calculated priority
-  priorityLevel?: 'Low' | 'Medium' | 'High';
-  locationImportance?: number;
-  timeWeight?: number;
-  equityBoost?: number;
+  priority_score?: number; // 0-10 calculated priority
+  priority_level?: 'Low' | 'Medium' | 'High';
+  location_importance?: number;
+  time_weight?: number;
+  equity_boost?: number;
 }
 
