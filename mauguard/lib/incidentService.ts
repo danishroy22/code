@@ -1,6 +1,8 @@
 import { supabase } from './supabase';
 import * as FileSystem from 'expo-file-system/legacy';
 import { calculatePriority } from './priorityCalculator';
+import { calculateTimeWeight } from './timeWeight';
+import { calculateEquityBoost } from './equityBoost';
 
 export interface IncidentData {
   title: string;
@@ -10,6 +12,7 @@ export interface IncidentData {
   longitude: number;
   userId?: string;
   severity_ai?: number;
+  location_importance?: number;
 }
 
 export interface Incident extends IncidentData {
@@ -122,6 +125,45 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       thumbnailData = await imageUriToBase64(incident.thumbnail);
     }
     
+    const reportDate = new Date().toISOString();
+    const timeWeight = calculateTimeWeight(reportDate); // 1 for new incidents
+    const equityBoost = calculateEquityBoost(incident.latitude, incident.longitude);
+    
+    console.log(`⏱️ Time Weight: ${timeWeight}`);
+    console.log(`⚖️ Equity Boost: ${equityBoost}/10`);
+    
+    // Calculate priority with actual metrics
+    const priority = calculatePriority({
+      severity_ai: incident.severity_ai || 5, // Default 5 if not provided
+      location_importance: incident.location_importance || 5,
+      time_weight: timeWeight,
+      equity_boost: equityBoost,
+    });
+    
+    console.log(`🎯 Priority Score: ${priority.priorityScore}/10 (${priority.priorityLevel})`);
+    
+    // Log the exact payload being sent to Supabase
+    const incidentPayload = {
+      title: incident.title,
+      thumbnail: thumbnailData ? `[BASE64_IMAGE_${thumbnailData.length}_BYTES]` : null,
+      address: incident.address,
+      latitude: incident.latitude,
+      longitude: incident.longitude,
+      number_of_reports: 1,
+      no_of_upvotes: 1,
+      report_date: reportDate,
+      severity: incident.severity_ai || 0,
+      location_importance: incident.location_importance || 0,
+      time_weight: timeWeight,
+      equity_boost: equityBoost,
+      priority_score: priority.priorityScore,
+      priority_level: priority.priorityLevel,
+      status: 'new',
+    };
+    
+    console.log("📤 SUPABASE PAYLOAD:");
+    console.log(JSON.stringify(incidentPayload, null, 2));
+    
     const { data, error } = await supabase
       .from('incident')
       .insert([
@@ -133,8 +175,14 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           longitude: incident.longitude,
           number_of_reports: 1,
           no_of_upvotes: 1,
-          report_date: new Date().toISOString(),
-          severity: incident.severity_ai || 5,
+          report_date: reportDate,
+          severity: incident.severity_ai || 0,
+          location_importance: Number(incident.location_importance) || 0,
+          time_weight: Number(timeWeight),
+          equity_boost: Number(equityBoost),
+          priority_score: Number(priority.priorityScore),
+          priority_level: priority.priorityLevel,
+          status: 'new',
         },
       ])
       .select()
@@ -142,30 +190,15 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
 
     if (error) {
       console.error("Supabase insert error:", error);
+      console.error("Error details:", error.message, error.details, error.hint);
       throw error;
     }
 
     console.log("Incident created successfully:", data);
-
-    // Calculate initial priority
-    const priority = calculatePriority({
-      severity: 5, // Default severity until AI processes
-      reportCount: 1,
-      latitude: incident.latitude,
-      longitude: incident.longitude,
-      reportDate: data.report_date,
-    });
-
-    // Update incident with priority fields
-    await supabase
-      .from('incident')
-      .update({
-        priority_score: priority.priorityScore,
-        priority_level: priority.priorityLevel,
-      })
-      .eq('incident_id', data.incident_id);
-
-    console.log("Priority calculated:", priority);
+    console.log("Saved time_weight:", data.time_weight);
+    console.log("Saved equity_boost:", data.equity_boost);
+    console.log("Saved priority_score:", data.priority_score);
+    console.log("Saved priority_level:", data.priority_level);
 
     // Auto-upvote if user provided
     if (incident.userId) {
