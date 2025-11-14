@@ -3,6 +3,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { calculatePriority } from './priorityCalculator';
 import { calculateTimeWeight } from './timeWeight';
 import { calculateEquityBoost } from './equityBoost';
+import { calculateUpvoteWeight } from './upvoteWeight';
 
 export interface IncidentData {
   title: string;
@@ -81,11 +82,11 @@ export async function getIncidents(userId?: string): Promise<Incident[]> {
       
       if (!priorityScore) {
         const priority = calculatePriority({
-          severity: incident.severity || 5,
-          reportCount: incident.no_of_upvotes || 1,
-          latitude: incident.latitude,
-          longitude: incident.longitude,
-          reportDate: incident.report_date,
+          severity_ai: incident.severity || 5,
+          location_importance: incident.location_importance || 5,
+          time_weight: incident.time_weight || 1,
+          equity_boost: incident.equity_boost || 5,
+          upvote_weight: incident.upvote_weight || 1,
         });
         priorityScore = priority.priorityScore;
         priorityLevel = priority.priorityLevel;
@@ -129,15 +130,20 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     const timeWeight = calculateTimeWeight(reportDate); // 1 for new incidents
     const equityBoost = calculateEquityBoost(incident.latitude, incident.longitude);
     
+    // Calculate upvote weight (1 upvote for auto-upvote on creation)
+    const upvoteWeight = calculateUpvoteWeight(1);
+    
     console.log(`⏱️ Time Weight: ${timeWeight}`);
     console.log(`⚖️ Equity Boost: ${equityBoost}/10`);
+    console.log(`⬆️ Upvote Weight: ${upvoteWeight}/10`);
     
-    // Calculate priority with actual metrics
+    // Calculate priority with actual metrics from database
     const priority = calculatePriority({
       severity_ai: incident.severity_ai || 5, // Default 5 if not provided
       location_importance: incident.location_importance || 5,
       time_weight: timeWeight,
       equity_boost: equityBoost,
+      upvote_weight: upvoteWeight,
     });
     
     console.log(`🎯 Priority Score: ${priority.priorityScore}/10 (${priority.priorityLevel})`);
@@ -283,24 +289,32 @@ export async function upvoteIncident(userId: string, incidentId: string): Promis
       .single();
 
     if (updatedIncident) {
+      // Calculate new upvote weight based on updated upvote count
+      const newUpvoteWeight = calculateUpvoteWeight(updatedIncident.no_of_upvotes);
+      
+      // Calculate new priority with updated metrics from database
       const priority = calculatePriority({
-        severity: updatedIncident.severity || 5,
-        reportCount: updatedIncident.no_of_upvotes,
-        latitude: updatedIncident.latitude,
-        longitude: updatedIncident.longitude,
-        reportDate: updatedIncident.report_date,
+        severity_ai: updatedIncident.severity || 5,
+        location_importance: updatedIncident.location_importance || 5,
+        time_weight: updatedIncident.time_weight || 1,
+        equity_boost: updatedIncident.equity_boost || 5,
+        upvote_weight: newUpvoteWeight,
       });
 
-      // Update priority fields
+      // Update priority and upvote weight fields
       await supabase
         .from('incident')
         .update({
           priority_score: priority.priorityScore,
           priority_level: priority.priorityLevel,
+          upvote_weight: newUpvoteWeight,
         })
         .eq('incident_id', incidentId);
 
-      console.log("Priority recalculated after upvote:", priority);
+      console.log("Priority and upvote weight recalculated after upvote:", {
+        upvoteWeight: newUpvoteWeight,
+        priority: priority,
+      });
     }
     
     return true;
@@ -477,13 +491,16 @@ export async function addReportToIncident(userId: string, incidentId: string): P
 
     if (upvoteError) throw upvoteError;
 
-    // Recalculate priority with new counts
+    // Calculate new upvote weight based on updated upvote count
+    const newUpvoteWeight = calculateUpvoteWeight((incident.no_of_upvotes || 0) + 1);
+    
+    // Recalculate priority with new counts using database scores
     const priority = calculatePriority({
-      severity: incident.severity || 5,
-      reportCount: (incident.no_of_upvotes || 0) + 1,
-      latitude: incident.latitude,
-      longitude: incident.longitude,
-      reportDate: incident.report_date,
+      severity_ai: incident.severity || 5,
+      location_importance: incident.location_importance || 5,
+      time_weight: incident.time_weight || 1,
+      equity_boost: incident.equity_boost || 5,
+      upvote_weight: newUpvoteWeight,
     });
 
     await supabase
@@ -491,6 +508,7 @@ export async function addReportToIncident(userId: string, incidentId: string): P
       .update({
         priority_score: priority.priorityScore,
         priority_level: priority.priorityLevel,
+        upvote_weight: newUpvoteWeight,
       })
       .eq('incident_id', incidentId);
 
