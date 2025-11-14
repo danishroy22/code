@@ -20,6 +20,7 @@ export default function ScanConfirm() {
     lng = "0", 
     severity = "0",
     injured = "false",
+    locationImportance = "5",
     duplicateId = '',
     duplicateTitle = '',
     duplicateAddress = '',
@@ -35,6 +36,7 @@ export default function ScanConfirm() {
     lng?: string; 
     severity?: string;
     injured?: string;
+    locationImportance?: string;
     duplicateId?: string;
     duplicateTitle?: string;
     duplicateAddress?: string;
@@ -42,8 +44,6 @@ export default function ScanConfirm() {
     duplicateUpvotes?: string;
     duplicateImage?: string;
     duplicateDate?: string;
-  const { uri, title, type, lat = "0", lng = "0", severity = "0", locationImportance = "5" } = useLocalSearchParams<{
-    uri: string; title: string; type: string; lat?: string; lng?: string; severity?: string; locationImportance?: string;
   }>();
 
   const hasDuplicate = !!duplicateId;
