@@ -149,6 +149,97 @@ export default function Map() {
     setMounted(true);
   }, []);
 
+  /* ---------- HELPER FUNCTIONS ---------- */
+  async function updateIncidentStatus(incident: Incident, newStatus: string) {
+    const { error } = await supabase
+      .from('incident')
+      .update({ status: newStatus })
+      .eq('incident_id', incident.id);
+
+    if (!error) {
+      moveIncidentBetweenSections(incident, newStatus);
+      updateMarkerForIncident(incident.id, newStatus);
+    } else {
+      console.error('Error updating status:', error);
+    }
+  }
+
+  function moveIncidentBetweenSections(incident: Incident, newStatus: string) {
+    const updatedIncident: Incident = { ...incident, status: newStatus };
+
+    // 1) Remove from all groups
+    setNotStartedIncidents((prev) => prev.filter((i) => i.id !== incident.id));
+    setInProgressIncidentsState((prev) => prev.filter((i) => i.id !== incident.id));
+    setDoneIncidentsState((prev) => prev.filter((i) => i.incidentId !== incident.id));
+
+    // 2) If done → remove from routes
+    if (newStatus === 'done') {
+      setRoutes((prev) => prev.filter((r) => r.incidentId !== incident.id));
+    }
+
+    // 3) Add into new category
+    if (newStatus === 'not_started') {
+      setNotStartedIncidents((prev) => [...prev, updatedIncident]);
+    } else if (newStatus === 'in_progress') {
+      setInProgressIncidentsState((prev) => [...prev, updatedIncident]);
+    } else if (newStatus === 'done') {
+      const routeInfo: RouteInfo = {
+        incident: updatedIncident.title,
+        incidentId: updatedIncident.id,
+        org: detectOrg(updatedIncident.type) || 'CWA',
+        base: '',
+        distance: 0,
+        duration: 0,
+      };
+
+      setDoneIncidentsState((prev) => {
+        if (prev.some((i) => i.incidentId === updatedIncident.id)) return prev;
+        return [...prev, routeInfo];
+      });
+    }
+  }
+
+  function updateMarkerForIncident(incidentId: string, status: string) {
+    const marker = markersRef.current.find((m) => (m as any).incidentId === incidentId);
+    if (!marker) return;
+
+    if (status === 'done') {
+      marker.remove();
+      markersRef.current = markersRef.current.filter((m) => (m as any).incidentId !== incidentId);
+    } else {
+      // Recreate marker with new style
+      const incident = notStartedIncidents.find((i) => i.id === incidentId) ||
+                       inProgressIncidentsState.find((i) => i.id === incidentId);
+      if (incident) {
+        applyMarkerStyleBasedOnStatus(marker, status, incident);
+      }
+    }
+  }
+
+  function applyMarkerStyleBasedOnStatus(marker: mapboxgl.Marker, status: string, incident: Incident) {
+    const org = detectOrg(incident.type);
+    const color = org ? ORG_COLOR[org] : '#999';
+    const isInProgress = status === 'in_progress';
+
+    const el = document.createElement('div');
+    const boxShadow = isInProgress ? `0 0 16px ${color}cc, inset 0 0 8px ${color}60` : `0 0 10px ${color}90`;
+    el.style.cssText = `
+      width: 22px; height: 22px; background:${color};
+      border: ${isInProgress ? '3px' : '2px'} solid white; border-radius: 50%;
+      box-shadow: ${boxShadow};
+      cursor: pointer;
+      ${isInProgress ? 'animation: pulse 1.5s infinite;' : ''}
+    `;
+
+    const element = (marker as any).getElement();
+    if (element) {
+      const parent = element.parentNode;
+      if (parent) {
+        parent.replaceChild(el, element);
+      }
+    }
+  }
+
   /* ---------- MAP INIT ---------- */
   useEffect(() => {
     if (!mounted || map.current || !mapContainer.current) return;
@@ -318,6 +409,15 @@ export default function Map() {
     console.log('notStartedIncidents data:', notStartedIncidents);
     console.log('inProgressIncidentsState data:', inProgressIncidentsState);
     
+    if (!map.current) {
+      console.warn('Map not ready');
+      return;
+    }
+    console.log('notStartedIncidents:', notStartedIncidents.length);
+    console.log('inProgressIncidentsState:', inProgressIncidentsState.length);
+    console.log('notStartedIncidents data:', notStartedIncidents);
+    console.log('inProgressIncidentsState data:', inProgressIncidentsState);
+    
     setIsLoading(true);
     const allRoutes: RouteInfo[] = [];
     const allActiveIncidents = [...notStartedIncidents, ...inProgressIncidentsState];
@@ -348,6 +448,7 @@ export default function Map() {
       try {
         const res = await fetch(url);
         const data = await res.json();
+        console.log('OSRM response:', data.code);
         console.log('OSRM response:', data.code);
         if (data.code === 'Ok') {
           const route = data.routes[0];
@@ -391,6 +492,7 @@ export default function Map() {
       }
     }
 
+    console.log('Routes computed:', allRoutes.length);
     console.log('Routes computed:', allRoutes.length);
     setRoutes(allRoutes);
     setIsLoading(false);
@@ -641,7 +743,7 @@ export default function Map() {
         </button>
       )}
 
-      {/* Right Drawer */}
+      {/* Right Drawer - Fixed to screen */}
       <div
         id="routes-drawer"
         style={{
@@ -773,124 +875,288 @@ export default function Map() {
         </div>
 
         {/* Summary */}
-        {routes.length > 0 && (
-          <div style={{ marginTop: 10 }}>
-            <h4 style={{ color: '#FF9500', margin: '6px 0' }}>Incident Assignments</h4>
-            {routes.map((r, i) => {
-              const isActive = navigationRef.current.activeRouteId === r.routeId;
-              return (
-                <div
-                  key={i}
-                  style={{
-                    marginBottom: 12,
-                    lineHeight: 1.4,
-                    padding: 10,
-                    background: isActive ? 'rgba(255, 149, 0, 0.15)' : 'rgba(255,255,255,0.05)',
-                    borderRadius: 6,
-                    border: isActive ? '1px solid #FF9500' : '1px solid rgba(255,255,255,0.1)',
-                  }}
-                >
-                  <b style={{ color: '#fff' }}>{r.incident}</b>
-                  <div style={{ fontSize: 13, marginTop: 4 }}>
-                    <span style={{ color: ORG_COLOR[r.org] }}>{r.org}</span> → {r.base}
-                  </div>
-                  <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
-                    {r.distance.toFixed(1)} km • {r.duration.toFixed(1)} min
-                  </div>
+        {(inProgressIncidentsState.length > 0 || routes.length > 0 || doneIncidentsState.length > 0) && (
+          <>
+            {/* In Progress Section */}
+            {inProgressIncidentsState.length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <h4 style={{ color: '#FFC107', margin: '6px 0' }}>In Progress</h4>
+                {inProgressIncidentsState.map((inc) => {
+                  const route = routes.find((r) => r.incidentId === inc.id);
+                  return (
+                    <div
+                      key={inc.id}
+                      style={{
+                        marginBottom: 12,
+                        lineHeight: 1.4,
+                        padding: 10,
+                        background: 'rgba(255, 193, 7, 0.15)',
+                        borderRadius: 6,
+                        border: '1px solid #FFC107',
+                      }}
+                    >
+                      <b style={{ color: '#fff' }}>{inc.title}</b>
+                      <div style={{ fontSize: 13, marginTop: 4 }}>
+                        <span style={{ color: route ? ORG_COLOR[route.org] : '#999' }}>
+                          {route ? route.org : 'N/A'}
+                        </span>{' '}
+                        → {route ? route.base : 'N/A'}
+                      </div>
+                      {route && (
+                        <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
+                          {route.distance.toFixed(1)} km • {route.duration.toFixed(1)} min
+                        </div>
+                      )}
 
-                  {/* Shareable directions buttons */}
-                  {(() => {
-                    const baseCoords = BASES[r.org][0];
-                    const incidentCoords = r.geometry?.coordinates[r.geometry?.coordinates.length - 1];
-                    if (!baseCoords || !incidentCoords) return null;
+                      {/* Shareable directions buttons */}
+                      {route && (() => {
+                        const baseCoords = BASES[route.org][0];
+                        const incidentCoords = route.geometry?.coordinates[route.geometry?.coordinates.length - 1];
+                        if (!baseCoords || !incidentCoords) return null;
 
-                    const originLat = baseCoords.coords[1];
-                    const originLng = baseCoords.coords[0];
-                    const destLat = incidentCoords[1];
-                    const destLng = incidentCoords[0];
+                        const originLat = baseCoords.coords[1];
+                        const originLng = baseCoords.coords[0];
+                        const destLat = incidentCoords[1];
+                        const destLng = incidentCoords[0];
 
-                    const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
+                        const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
 
+                        return (
+                          <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                            <button
+                              onClick={() => window.open(googleMapsUrl, '_blank')}
+                              style={{
+                                flex: 1,
+                                minWidth: 'calc(50% - 3px)',
+                                padding: '6px 10px',
+                                borderRadius: 4,
+                                background: '#2B3150',
+                                border: `1px solid ${ORG_COLOR[route.org]}`,
+                                color: '#fff',
+                                fontWeight: 600,
+                                fontSize: 11,
+                                cursor: 'pointer',
+                                transition: 'all 0.2s',
+                              }}
+                              onMouseOver={(e) => {
+                                e.currentTarget.style.background = ORG_COLOR[route.org];
+                                e.currentTarget.style.color = '#2B3150';
+                              }}
+                              onMouseOut={(e) => {
+                                e.currentTarget.style.background = '#2B3150';
+                                e.currentTarget.style.color = '#fff';
+                              }}
+                            >
+                              🌐 Google Maps
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(googleMapsUrl);
+                                alert('✅ Directions link copied to clipboard');
+                              }}
+                              style={{
+                                flex: 1,
+                                minWidth: 'calc(50% - 3px)',
+                                padding: '6px 10px',
+                                borderRadius: 4,
+                                background: 'rgba(255,255,255,0.1)',
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                color: '#fff',
+                                fontWeight: 500,
+                                fontSize: 11,
+                                cursor: 'pointer',
+                                transition: 'all 0.2s',
+                              }}
+                              onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
+                              onMouseOut={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+                            >
+                              📋 Copy Link
+                            </button>
+                          </div>
+                        );
+                      })()}
+
+                      {/* Status Dropdown */}
+                      <select
+                        value={inc.status}
+                        onChange={(e) => updateIncidentStatus(inc, e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '6px 10px',
+                          borderRadius: 4,
+                          background: '#2B3150',
+                          border: '1px solid rgba(255,255,255,0.2)',
+                          color: '#fff',
+                          cursor: 'pointer',
+                          marginTop: 10,
+                          fontSize: 12,
+                        }}
+                      >
+                        <option value="not_started">Not Started</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="done">Done</option>
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Assigned Routes Section */}
+            {routes.filter((r) => r.incidentId && !doneIncidentsState.some((d) => d.incidentId === r.incidentId)).length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <h4 style={{ color: '#FF9500', margin: '6px 0' }}>Assigned Routes</h4>
+                {routes
+                  .filter((r) => r.incidentId && !doneIncidentsState.some((d) => d.incidentId === r.incidentId))
+                  .map((r, i) => {
+                    const isActive = navigationRef.current.activeRouteId === r.routeId;
+                    const incidentData = [...notStartedIncidents, ...inProgressIncidentsState].find((inc) => inc.id === r.incidentId);
                     return (
-                      <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                        <button
-                          onClick={() => window.open(googleMapsUrl, '_blank')}
+                      <div
+                        key={i}
+                        style={{
+                          marginBottom: 12,
+                          lineHeight: 1.4,
+                          padding: 10,
+                          background: isActive ? 'rgba(255, 149, 0, 0.15)' : 'rgba(255,255,255,0.05)',
+                          borderRadius: 6,
+                          border: isActive ? '1px solid #FF9500' : '1px solid rgba(255,255,255,0.1)',
+                        }}
+                      >
+                        <b style={{ color: '#fff' }}>{r.incident}</b>
+                        <div style={{ fontSize: 13, marginTop: 4 }}>
+                          <span style={{ color: ORG_COLOR[r.org] }}>{r.org}</span> → {r.base}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
+                          {r.distance.toFixed(1)} km • {r.duration.toFixed(1)} min
+                        </div>
+
+                        {/* Shareable directions buttons */}
+                        {(() => {
+                          const baseCoords = BASES[r.org][0];
+                          const incidentCoords = r.geometry?.coordinates[r.geometry?.coordinates.length - 1];
+                          if (!baseCoords || !incidentCoords) return null;
+
+                          const originLat = baseCoords.coords[1];
+                          const originLng = baseCoords.coords[0];
+                          const destLat = incidentCoords[1];
+                          const destLng = incidentCoords[0];
+
+                          const googleMapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destLat},${destLng}&travelmode=driving`;
+
+                          return (
+                            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                              <button
+                                onClick={() => window.open(googleMapsUrl, '_blank')}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 'calc(50% - 3px)',
+                                  padding: '6px 10px',
+                                  borderRadius: 4,
+                                  background: '#2B3150',
+                                  border: `1px solid ${ORG_COLOR[r.org]}`,
+                                  color: '#fff',
+                                  fontWeight: 600,
+                                  fontSize: 11,
+                                  cursor: 'pointer',
+                                  transition: 'all 0.2s',
+                                }}
+                                onMouseOver={(e) => {
+                                  e.currentTarget.style.background = ORG_COLOR[r.org];
+                                  e.currentTarget.style.color = '#2B3150';
+                                }}
+                                onMouseOut={(e) => {
+                                  e.currentTarget.style.background = '#2B3150';
+                                  e.currentTarget.style.color = '#fff';
+                                }}
+                              >
+                                🌐 Google Maps
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(googleMapsUrl);
+                                  alert('✅ Directions link copied to clipboard');
+                                }}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 'calc(50% - 3px)',
+                                  padding: '6px 10px',
+                                  borderRadius: 4,
+                                  background: 'rgba(255,255,255,0.1)',
+                                  border: '1px solid rgba(255,255,255,0.2)',
+                                  color: '#fff',
+                                  fontWeight: 500,
+                                  fontSize: 11,
+                                  cursor: 'pointer',
+                                  transition: 'all 0.2s',
+                                }}
+                                onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
+                                onMouseOut={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+                              >
+                                📋 Copy Link
+                              </button>
+                            </div>
+                          );
+                        })()}
+
+                        {/* Status Dropdown */}
+                        <select
+                          value={incidentData?.status || 'not_started'}
+                          onChange={(e) => updateIncidentStatus(incidentData || { id: r.incidentId, status: 'not_started' } as Incident, e.target.value)}
                           style={{
-                            flex: 1,
-                            minWidth: 'calc(50% - 3px)',
+                            width: '100%',
                             padding: '6px 10px',
                             borderRadius: 4,
                             background: '#2B3150',
-                            border: `1px solid ${ORG_COLOR[r.org]}`,
-                            color: '#fff',
-                            fontWeight: 600,
-                            fontSize: 11,
-                            cursor: 'pointer',
-                            transition: 'all 0.2s',
-                          }}
-                          onMouseOver={(e) => {
-                            e.currentTarget.style.background = ORG_COLOR[r.org];
-                            e.currentTarget.style.color = '#2B3150';
-                          }}
-                          onMouseOut={(e) => {
-                            e.currentTarget.style.background = '#2B3150';
-                            e.currentTarget.style.color = '#fff';
-                          }}
-                        >
-                          🌐 Google Maps
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(googleMapsUrl);
-                            alert('✅ Directions link copied to clipboard');
-                          }}
-                          style={{
-                            flex: 1,
-                            minWidth: 'calc(50% - 3px)',
-                            padding: '6px 10px',
-                            borderRadius: 4,
-                            background: 'rgba(255,255,255,0.1)',
                             border: '1px solid rgba(255,255,255,0.2)',
                             color: '#fff',
-                            fontWeight: 500,
-                            fontSize: 11,
                             cursor: 'pointer',
-                            transition: 'all 0.2s',
+                            marginTop: 10,
+                            fontSize: 12,
                           }}
-                          onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.2)')}
-                          onMouseOut={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
                         >
-                          📋 Copy Link
-                        </button>
+                          <option value="not_started">Not Started</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="done">Done</option>
+                        </select>
                       </div>
                     );
-                  })()}
+                  })}
+              </div>
+            )}
+          </>
+        )}
 
-                  {/* Start Navigation Button */}
-                  <button
-                    onClick={() => startNavigation(r.routeId!)}
-                    style={{
-                      width: '100%',
-                      padding: '6px 10px',
-                      borderRadius: 4,
-                      background: ORG_COLOR[r.org],
-                      border: 'none',
-                      color: '#000',
-                      fontWeight: 600,
-                      fontSize: 11,
-                      cursor: 'pointer',
-                      marginTop: 10,
-                      transition: 'opacity 0.2s',
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.opacity = '0.8')}
-                    onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
-                  >
-                    🚗 Start Navigation
-                  </button>
+        {/* Completed Incidents Section */}
+        {doneIncidentsState.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <h4 style={{ color: '#00FF88', margin: '6px 0' }}>Completed Incidents</h4>
+            {doneIncidentsState.map((c: RouteInfo, i: number) => (
+              <div
+                key={i}
+                style={{
+                  marginBottom: 12,
+                  lineHeight: 1.4,
+                  padding: 10,
+                  background: 'rgba(0,255,100,0.12)',
+                  borderRadius: 6,
+                  border: '1px solid #00FF88',
+                }}
+              >
+                <b style={{ color: '#00FF88' }}>{c.incident}</b>
+                <div style={{ fontSize: 13, marginTop: 4 }}>
+                  <span style={{ color: ORG_COLOR[c.org] }}>{c.org}</span> → {c.base}
                 </div>
-              );
-            })}
+                <div style={{ fontSize: 12, color: '#bbb', marginBottom: 8 }}>
+                  {c.distance.toFixed(1)} km • {c.duration.toFixed(1)} min
+                </div>
+                <div style={{ fontSize: 12, color: '#00FF88', fontWeight: 600 }}>
+                  ✔ Completed
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -926,7 +1192,7 @@ export default function Map() {
         )}
       </div>
 
-      <div ref={mapContainer} className="w-full h-full" />
+      <div ref={mapContainer} className="mapbox-container" />
 
       <style jsx global>{`
         @keyframes pulse {
