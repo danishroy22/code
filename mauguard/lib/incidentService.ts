@@ -169,7 +169,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       upvote_weight: upvoteWeight,
       priority_score: priority.priorityScore,
       priority_level: priority.priorityLevel,
-      status: 'new',
+      status: 'not_started',
     };
     
     console.log("\n📤 SUPABASE PAYLOAD (Before Insert):");
@@ -194,7 +194,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           upvote_weight: Number(upvoteWeight),
           priority_score: Number(priority.priorityScore),
           priority_level: priority.priorityLevel,
-          status: 'new',
+          status: 'not_started',
         },
       ])
       .select()

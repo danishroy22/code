@@ -1,172 +1,184 @@
-import React, { useEffect, useRef } from "react";
-import { View, StyleSheet, Platform } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform, View, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { supabase } from "../../../lib/supabase"; // adjust path
+
+interface Incident {
+  id: string;
+  title: string;
+  type: string;
+  latitude: number;
+  longitude: number;
+  image: string;
+  location: string;
+  reportCount: number;
+  upvotes: number;
+  age: string;
+  status: string;
+}
 
 export default function MapScreen() {
-  const mapContainer = useRef<any>(null);
-  const webViewRef = useRef<any>(null);
+  const [incidents, setIncidents] = useState<Incident[]>([]);
 
-  const markers = [
-    {
-      id: 1,
-      title: "Faulty Wire",
-      description: "Royal Rd, Ernest Florent",
-      latitude: -20.2403,
-      longitude: 57.4952,
-      color: "red",
-    },
-    {
-      id: 2,
-      title: "Leaky Pipe",
-      description: "Poupard Street, Paines Verte",
-      latitude: -20.2431,
-      longitude: 57.4793,
-      color: "yellow",
-    },
-  ];
-
-  // HTML content for the map
-  const mapHTML = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset='utf-8' />
-      <title>Incident Map</title>
-      <meta name='viewport' content='initial-scale=1,maximum-scale=1,user-scalable=no' />
-      <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
-      <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
-      <style>
-        body { margin: 0; padding: 0; }
-        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
-      </style>
-    </head>
-    <body>
-      <div id='map'></div>
-      <script>
-        mapboxgl.accessToken = 'pk.eyJ1Ijoib3dlaXNzZyIsImEiOiJjbWh1cmowMzYwMnhkMmxzYm92bTg4a3BvIn0.bBRZq9gPE8U7oGdby0LQkA';
-        const map = new mapboxgl.Map({
-          container: 'map',
-          style: 'mapbox://styles/mapbox/streets-v12',
-          center: [57.4952, -20.2403],
-          zoom: 12
-        });
-
-        const markers = ${JSON.stringify(markers)};
-        markers.forEach(m => {
-          const el = document.createElement('div');
-          el.style.backgroundColor = m.color;
-          el.style.width = '20px';
-          el.style.height = '20px';
-          el.style.borderRadius = '50%';
-          el.style.border = '2px solid white';
-          el.style.cursor = 'pointer';
-          
-          new mapboxgl.Marker({ element: el })
-            .setLngLat([m.longitude, m.latitude])
-            .setPopup(new mapboxgl.Popup({ offset: 25 })
-              .setHTML('<div><strong>' + m.title + '</strong><p>' + m.description + '</p></div>')
-            )
-            .addTo(map);
-        });
-      </script>
-    </body>
-    </html>
-  `;
-
+  /** ============================================================
+   *  FETCH INCIDENTS FROM SUPABASE
+   * ============================================================ */
   useEffect(() => {
-    // Only run on web
-    if (Platform.OS !== 'web' || !mapContainer.current) return;
+    async function loadIncidents() {
+      const { data, error } = await supabase.from("incident").select("*");
 
-    // Load mapbox-gl CSS
-    const link = document.createElement("link");
-    link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
-    link.rel = "stylesheet";
-    document.head.appendChild(link);
-
-    // Dynamically import mapbox-gl
-    import("mapbox-gl").then((mapboxglModule: any) => {
-      const mapboxgl = mapboxglModule.default || mapboxglModule;
-      
-      mapboxgl.accessToken = "pk.eyJ1Ijoib3dlaXNzZyIsImEiOiJjbWh1cmowMzYwMnhkMmxzYm92bTg4a3BvIn0.bBRZq9gPE8U7oGdby0LQkA";
-
-      try {
-        const map = new mapboxgl.Map({
-          container: mapContainer.current!,
-          style: "mapbox://styles/mapbox/streets-v12",
-          center: [57.4952, -20.2403],
-          zoom: 12,
-        });
-
-        // Add markers
-        markers.forEach((m) => {
-          const el = document.createElement("div");
-          el.className = "marker";
-          el.style.backgroundColor = m.color;
-          el.style.width = "20px";
-          el.style.height = "20px";
-          el.style.borderRadius = "50%";
-          el.style.border = "2px solid white";
-          el.style.cursor = "pointer";
-
-          new mapboxgl.Marker({ element: el })
-            .setLngLat([m.longitude, m.latitude])
-            .setPopup(
-              new mapboxgl.Popup({ offset: 25 }).setHTML(
-                `<div><strong>${m.title}</strong><p>${m.description}</p></div>`
-              )
-            )
-            .addTo(map);
-        });
-      } catch (error) {
-        console.error("Map initialization error:", error);
+      if (error || !data) {
+        console.error("Supabase Error:", error);
+        return;
       }
-    }).catch((error: any) => {
-      console.error("Failed to import mapbox-gl:", error);
-    });
 
-    return () => {
-      const link = document.querySelector("link[href*='mapbox-gl.css']");
-      if (link) link.remove();
-    };
+      const formatted = data.map((i: any) => ({
+        id: i.incident_id,
+        title: i.title,
+        type: i.type || "Incident",
+        latitude: Number(i.latitude),
+        longitude: Number(i.longitude),
+        image: i.thumbnail || "",
+        location: i.address || "",
+        reportCount: i.number_of_reports || 0,
+        upvotes: i.no_of_upvotes || 0,
+        age: i.report_date
+          ? new Date(i.report_date).toLocaleDateString()
+          : "Unknown",
+        status: i.status || "not_started",
+      }));
+
+      setIncidents(formatted);
+    }
+
+    loadIncidents();
   }, []);
 
-  // On native, show WebView
-  if (Platform.OS !== 'web') {
-    return (
-      <SafeAreaView style={styles.container}>
-        <WebView
-          ref={webViewRef}
-          style={styles.webView}
-          source={{ html: mapHTML }}
-          originWhitelist={['*']}
-          javaScriptEnabled={true}
-          domStorageEnabled={true}
-          startInLoadingState={true}
-        />
-      </SafeAreaView>
-    );
-  }
+  /** ============================================================
+   *  HTML CONTENT FOR WEBVIEW
+   * ============================================================ */
+  const getMapHTML = () => {
+    const json = JSON.stringify(incidents);
 
-  // On web, show map
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+        <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
+
+        <style>
+            body, html { margin:0; padding:0; height:100%; }
+            #map { width:100%; height:100%; }
+
+            /* Popup container */
+            .popup-card {
+                width: 320px;
+                background: #ffffff;
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+                font-family: 'Figtree', sans-serif;
+            }
+            .popup-img {
+                width: 100%;
+                height: 180px;
+                object-fit: cover;
+            }
+            .popup-body {
+                padding: 12px 16px;
+            }
+            .popup-title {
+                margin: 0 0 6px; 
+                font-size: 16px; 
+                font-weight: 600;
+                color: #222;
+            }
+            .popup-sub {
+                margin: 0;
+                color: #777;
+                font-size: 12px;
+            }
+            .popup-location {
+                margin: 8px 0 4px;
+                font-size: 14px;
+                color: #333;
+            }
+            .popup-row {
+                display:flex;
+                justify-content:space-between;
+                margin-top:6px;
+                font-size:13px;
+                color:#444;
+            }
+        </style>
+      </head>
+      <body>
+        <div id="map"></div>
+        <script>
+            mapboxgl.accessToken =
+              "pk.eyJ1Ijoib3dlaXNzZyIsImEiOiJjbWh1cmowMzYwMnhkMmxzYm92bTg4a3BvIn0.bBRZq9gPE8U7oGdby0LQkA";
+
+            const incidents = ${json};
+
+            const map = new mapboxgl.Map({
+              container: "map",
+              style: "mapbox://styles/mapbox/dark-v11",
+              center: [57.55, -20.25],
+              zoom: 10,
+            });
+
+            map.on("load", () => {
+              incidents.forEach(inc => {
+                const popupHTML = \`
+                  <div class="popup-card">
+                    <img src="\${inc.image}" class="popup-img" />
+                    <div class="popup-body">
+                      <h3 class="popup-title">\${inc.title}</h3>
+                      <p class="popup-sub">\${inc.age} • \${inc.status}</p>
+                      <p class="popup-location">📍 \${inc.location}</p>
+
+                      <div class="popup-row">
+                        <span>📊 \${inc.reportCount} reports</span>
+                        <span>👍 \${inc.upvotes} upvotes</span>
+                      </div>
+                    </div>
+                  </div>
+                \`;
+
+                new mapboxgl.Marker({
+                  color: "#00C4FF"
+                })
+                .setLngLat([inc.longitude, inc.latitude])
+                .setPopup(new mapboxgl.Popup({ offset: 25 }).setHTML(popupHTML))
+                .addTo(map);
+              });
+            });
+        </script>
+      </body>
+      </html>
+    `;
+  };
+
+  /** ============================================================
+   *  APP RENDER
+   * ============================================================ */
   return (
-    <View style={styles.container}>
-      <div ref={mapContainer} style={styles.mapContainer as any} />
-    </View>
+    <SafeAreaView style={styles.container}>
+      <WebView
+        style={styles.webview}
+        originWhitelist={["*"]}
+        source={{ html: getMapHTML() }}
+        javaScriptEnabled
+        domStorageEnabled
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  webView: {
-    flex: 1,
-  },
-  mapContainer: {
-    flex: 1,
-    width: "100%",
-    height: "100%",
-  } as any,
+  container: { flex: 1 },
+  webview: { flex: 1 },
 });
-
