@@ -12,13 +12,22 @@ type Category = "Pothole" | "Water" | "Electricity" | null;
 
 export default function ScanForm() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ uri?: string }>();
+  const params = useLocalSearchParams<{ 
+    uri?: string;
+    lat?: string;
+    lng?: string;
+    aiCategory?: string;
+    aiSeverity?: string;
+    aiConfidence?: string;
+    aiDescription?: string;
+  }>();
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<Category>(null);
   const [injured, setInjured] = useState<boolean | null>(null);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [address, setAddress] = useState<string>("Fetching address…");
   const [busy, setBusy] = useState(false);
+  const [aiConfidence, setAiConfidence] = useState<number>(0);
 
   // get GPS + reverse geocode once
   useEffect(() => {
@@ -43,6 +52,19 @@ export default function ScanForm() {
     })();
   }, []);
 
+  // Auto-fill form with AI results if available
+  useEffect(() => {
+    if (params.aiCategory) {
+      console.log(`🤖 Auto-filling form with AI results: ${params.aiCategory}`);
+      setCategory(params.aiCategory as Category);
+      setTitle(params.aiDescription || params.aiCategory);
+      
+      if (params.aiConfidence) {
+        setAiConfidence(parseFloat(params.aiConfidence));
+      }
+    }
+  }, [params.aiCategory]);
+
   const canSubmit = !!params.uri && title.trim().length >= 5 && !!category && injured !== null && !!coords;
 
   const onSubmit = async () => {
@@ -50,54 +72,8 @@ export default function ScanForm() {
     setBusy(true);
     
     try {
-      // Read image as base64
-      let severityAi = 0;
-      let severityDescription = "";
+      let severityAi = parseInt(params.aiSeverity || "5");
       let locationImportance = 5;
-      
-      if (params.uri) {
-        const base64Image = await FileSystem.readAsStringAsync(params.uri as string, {
-          encoding: 'base64',
-        });
-        
-        // Send to CLIP API for severity analysis
-        try {
-          console.log('📡 Calling CLIP API for severity analysis...');
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-          
-          const response = await fetch('http://192.168.100.152:5000/analyze-severity', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              image: base64Image,
-            }),
-            signal: controller.signal,
-          });
-          
-          clearTimeout(timeoutId);
-          
-          if (response.ok) {
-            const result = await response.json();
-            severityAi = result.severity_ai || 5;
-            severityDescription = result.description;
-            console.log(`📊 Severity: ${severityAi}/5 (${Math.round(result.confidence * 100)}%)`);
-            console.log(`📝 Description: ${severityDescription}`);
-          } else {
-            console.warn('Failed to get severity from CLIP API:', response.status);
-            severityAi = 5; // Default to medium severity
-          }
-        } catch (apiError) {
-          if (apiError instanceof Error && apiError.name === 'AbortError') {
-            console.warn('⏱️ CLIP API timeout after 5s - using default severity');
-          } else {
-            console.warn('⚠️ CLIP API error:', apiError);
-          }
-          severityAi = 5; // Default to medium severity if API fails
-        }
-      }
       
       // Calculate hospital proximity score
       if (coords) {
@@ -122,6 +98,7 @@ export default function ScanForm() {
             lng: coords?.longitude.toString(),
             severity: severityAi.toString(),
             locationImportance: locationImportance.toString(),
+            injured: injured?.toString(),
           },
         });
       }, 600);
@@ -164,7 +141,14 @@ export default function ScanForm() {
                 placeholderTextColor="rgba(17, 17, 17, 0.24)"
                 style={styles.titleInput}
               />
-              <Text style={styles.date}>10 November 2025</Text>
+              <View style={styles.titleFooter}>
+                <Text style={styles.date}>10 November 2025</Text>
+                {aiConfidence > 0 && (
+                  <Text style={styles.aiConfidence}>
+                    🤖 AI: {Math.round(aiConfidence * 100)}% confident
+                  </Text>
+                )}
+              </View>
             </View>
 
             {/* Location */}
@@ -294,6 +278,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     letterSpacing: -0.36,
     color: "#737373",
+  },
+  titleFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  aiConfidence: {
+    fontFamily: "Figtree-Medium",
+    fontWeight: "500",
+    fontSize: 12,
+    letterSpacing: -0.36,
+    color: "#2B7FBF",
   },
   locationRow: {
     flexDirection: "row",
