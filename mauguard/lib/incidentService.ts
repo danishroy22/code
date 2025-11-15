@@ -120,50 +120,19 @@ export async function getIncidents(userId?: string): Promise<Incident[]> {
 // Create a new incident
 export async function createIncident(incident: IncidentData): Promise<Incident> {
   try {
-    console.log("Creating incident with data:", incident);
-    
     // Convert image to base64 if it's a file URI
     let thumbnailData = incident.thumbnail;
     if (incident.thumbnail && incident.thumbnail.startsWith('file://')) {
-      console.log("Converting image to base64...");
       thumbnailData = await imageUriToBase64(incident.thumbnail);
     }
     
     const reportDate = new Date().toISOString();
-    const timeWeight = calculateTimeWeight(reportDate); // 1 for new incidents
+    const timeWeight = calculateTimeWeight(reportDate);
     const equityBoost = calculateEquityBoost(incident.latitude, incident.longitude);
-    
-    // Calculate upvote weight (1 upvote for auto-upvote on creation)
-    console.log("📊 UPVOTE WEIGHT CALCULATION STEP:");
-    console.log(`  Input: upvotes = 1 (auto-upvote on creation)`);
     const upvoteWeight = calculateUpvoteWeight(1);
-    console.log(`  Formula: 1 + log10(1 + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
-    console.log(`  Result: ${upvoteWeight}/10`);
-    
-    // Calculate reports weight (1 report for the initial report)
-    console.log("\n📊 REPORTS WEIGHT CALCULATION STEP:");
-    console.log(`  Input: reports = 1 (initial report on creation)`);
     const reportsWeight = calculateReportsWeight(1);
-    console.log(`  Formula: 1 + log10(1 + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
-    console.log(`  Result: ${reportsWeight}/10`);
-    
-    // Calculate issues weight (1 if user confirmed injury, 0 otherwise)
     const injuryCount = incident.injured ? 1 : 0;
-    console.log("\n📊 ISSUES WEIGHT CALCULATION STEP:");
-    console.log(`  Input: issues = ${injuryCount} (${incident.injured ? "user confirmed injury" : "no injuries reported"})`);
     const issuesWeight = calculateIssuesWeight(injuryCount);
-    if (injuryCount > 0) {
-      console.log(`  Formula: 1 + log10(${injuryCount} + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
-    } else {
-      console.log(`  Formula: 1 + log10(0 + 1) * 3 = 1 + log10(1) * 3 = 1 + 0 * 3 = 1.00`);
-    }
-    console.log(`  Result: ${issuesWeight}/10`);
-    
-    console.log("\n⏱️ Time Weight: " + timeWeight);
-    console.log("⚖️ Equity Boost: " + equityBoost + "/10");
-    console.log("⬆️ Upvote Weight: " + upvoteWeight + "/10");
-    console.log("📋 Reports Weight: " + reportsWeight + "/10");
-    console.log("⚠️ Issues Weight: " + issuesWeight + "/10");
     
     // Calculate priority with actual metrics from database
     const priority = calculatePriority({
@@ -200,8 +169,6 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       status: 'not_started',
     };
     
-    console.log("\n📤 SUPABASE PAYLOAD (Before Insert):");
-    console.log(JSON.stringify(incidentPayload, null, 2));
     
     const { data, error } = await supabase
       .from('incident')
@@ -236,29 +203,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       throw error;
     }
 
-    console.log("Incident created successfully:", data);
-    console.log("Saved time_weight:", data.time_weight);
-    console.log("Saved equity_boost:", data.equity_boost);
-    console.log("Saved upvote_weight:", data.upvote_weight);
-    console.log("Saved reports_weight:", data.reports_weight);
-    console.log("Saved num_of_issues:", data.num_of_issues);
-    console.log("Saved priority_score:", data.priority_score);
-    console.log("Saved priority_level:", data.priority_level);
-    
-    // ✅ VERIFICATION: Complete breakdown after database save
-    console.log("\n✅ DATABASE PERSISTENCE VERIFICATION:");
-    console.log("━".repeat(60));
-    console.log("📊 ALL METRIC VALUES SAVED TO SUPABASE:");
-    console.log(`  ├─ severity_ai (stored as 'severity'): ${data.severity} (normalized: ${data.severity * 2}/10)`);
-    console.log(`  ├─ location_importance: ${data.location_importance}/10`);
-    console.log(`  ├─ time_weight: ${data.time_weight}/10`);
-    console.log(`  ├─ equity_boost: ${data.equity_boost}/10`);
-    console.log(`  ├─ upvote_weight: ${data.upvote_weight}/10 (based on ${data.no_of_upvotes} upvotes)`);
-    console.log(`  ├─ reports_weight: ${data.reports_weight}/10 (based on ${data.number_of_reports} reports) ✅`);
-    console.log(`  ├─ num_of_issues: ${data.num_of_issues} injuries (0 initially, incremented when users confirm injury) ✅`);
-    console.log(`  └─ priority_score: ${data.priority_score}/10 (${data.priority_level})`);
-    console.log("━".repeat(60));
-    console.log(`✅ Incident successfully stored with ID: ${data.incident_id}\n`);
+    console.log("✅ Incident created:", data.incident_id);
     
     // Auto-upvote if user provided
     if (incident.userId) {
@@ -411,6 +356,8 @@ export async function findNearbyIncident(
   radiusKm: number = 0.025 // 25 meters default
 ): Promise<Incident | null> {
   try {
+    console.log(`🔎 Finding nearby incidents: lat=${latitude}, lng=${longitude}, type=${type}, radius=${radiusKm}km`);
+    
     // Get all incidents
     const { data, error } = await supabase
       .from('incident')
@@ -421,7 +368,16 @@ export async function findNearbyIncident(
       throw error;
     }
     
-    if (!data || data.length === 0) return null;
+    if (!data || data.length === 0) {
+      console.log("ℹ️ No incidents in database yet");
+      return null;
+    }
+
+    console.log(`📍 Checking ${data.length} incidents for nearby matches...`);
+
+    // Normalize the input type
+    const newTypeNormalized = normalizeType(type);
+    console.log(`📝 Looking for type: ${newTypeNormalized}`);
 
     // Calculate distance for each incident and find closest match
     const EARTH_RADIUS_KM = 6371;
@@ -441,14 +397,17 @@ export async function findNearbyIncident(
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       const distance = EARTH_RADIUS_KM * c;
       
+      console.log(`  ✓ ${incident.title} @ ${incident.address}: ${distance.toFixed(3)}km away`);
+      
       // Check if within radius
       if (distance <= radiusKm) {
-        // Check if same type
-        const incidentType = detectIncidentType(incident.title, incident.address);
-        const newType = normalizeType(type);
+        // Check if same type - use the address field which stores the category
+        const incidentTypeNormalized = normalizeType(incident.address);
+        console.log(`    → Distance OK! Type stored: "${incident.address}" (normalized: "${incidentTypeNormalized}") vs input: "${type}" (normalized: "${newTypeNormalized}")`);
         
-        if (incidentType === newType) {
+        if (incidentTypeNormalized === newTypeNormalized) {
           // Found a duplicate!
+          console.log(`✅ MATCH FOUND! "${incident.title}" matches type "${newTypeNormalized}"`);
           return {
             id: incident.incident_id,
             title: incident.title,
@@ -463,10 +422,13 @@ export async function findNearbyIncident(
             priorityScore: incident.priority_score,
             priorityLevel: incident.priority_level,
           };
+        } else {
+          console.log(`    ✗ Type doesn't match`);
         }
       }
     }
     
+    console.log("ℹ️ No matching incidents found within radius");
     return null;
   } catch (err) {
     console.error("Error in findNearbyIncident:", err);
@@ -506,7 +468,7 @@ function normalizeType(type: string): string {
 }
 
 // Add report to existing incident
-export async function addReportToIncident(userId: string, incidentId: string): Promise<boolean> {
+export async function addReportToIncident(userId: string, incidentId: string, injured: boolean = false): Promise<boolean> {
   try {
     // Check if user already reported this
     const alreadyUpvoted = await hasUserUpvoted(userId, incidentId);
@@ -525,11 +487,16 @@ export async function addReportToIncident(userId: string, incidentId: string): P
     if (fetchError) throw fetchError;
 
     // Increment both report count and upvote count
+    const newReportCount = (incident?.number_of_reports || 0) + 1;
+    const newUpvoteCount = (incident?.no_of_upvotes || 0) + 1;
+    const newInjuryCount = (incident?.num_of_issues || 0) + (injured ? 1 : 0);
+
     const { error: updateError } = await supabase
       .from('incident')
       .update({
-        number_of_reports: (incident?.number_of_reports || 0) + 1,
-        no_of_upvotes: (incident?.no_of_upvotes || 0) + 1,
+        number_of_reports: newReportCount,
+        no_of_upvotes: newUpvoteCount,
+        num_of_issues: newInjuryCount,
       })
       .eq('incident_id', incidentId);
 
@@ -547,18 +514,20 @@ export async function addReportToIncident(userId: string, incidentId: string): P
 
     if (upvoteError) throw upvoteError;
 
-    // Calculate new upvote weight based on updated upvote count
-    const newUpvoteWeight = calculateUpvoteWeight((incident.no_of_upvotes || 0) + 1);
+    // Calculate new weights based on updated counts
+    const newUpvoteWeight = calculateUpvoteWeight(newUpvoteCount);
+    const newReportsWeight = calculateReportsWeight(newReportCount);
+    const newIssuesWeight = calculateIssuesWeight(newInjuryCount);
     
-    // Recalculate priority with new counts using database scores
+    // Recalculate priority with new counts
     const priority = calculatePriority({
       severity_ai: incident.severity || 5,
       location_importance: incident.location_importance || 5,
       time_weight: incident.time_weight || 1,
       equity_boost: incident.equity_boost || 5,
       upvote_weight: newUpvoteWeight,
-      reports_weight: incident.reports_weight || 1,
-      num_of_issues: incident.num_of_issues || 1,
+      reports_weight: newReportsWeight,
+      num_of_issues: newIssuesWeight,
     });
 
     await supabase
@@ -567,10 +536,11 @@ export async function addReportToIncident(userId: string, incidentId: string): P
         priority_score: priority.priorityScore,
         priority_level: priority.priorityLevel,
         upvote_weight: newUpvoteWeight,
+        reports_weight: newReportsWeight,
       })
       .eq('incident_id', incidentId);
 
-    console.log("Report added to existing incident, priority recalculated:", priority);
+    console.log("✅ Report added:", incidentId, `Reports: ${newReportCount}, Upvotes: ${newUpvoteCount}, Injuries: ${newInjuryCount}`);
     return true;
   } catch (err) {
     console.error("Error in addReportToIncident:", err);

@@ -85,23 +85,49 @@ export default function ScanForm() {
         }
       }
       
+      // Check for nearby similar incidents
+      let duplicateParams = {};
+      if (coords && category) {
+        console.log(`🔍 Checking for similar incidents near (${coords.latitude}, ${coords.longitude})...`);
+        const nearbyIncident = await findNearbyIncident(
+          coords.latitude,
+          coords.longitude,
+          category,
+          0.025 // 25 meters
+        );
+        
+        if (nearbyIncident) {
+          console.log(`✅ Found similar incident: ${nearbyIncident.title}`);
+          duplicateParams = {
+            duplicateId: nearbyIncident.id,
+            duplicateTitle: nearbyIncident.title,
+            duplicateAddress: nearbyIncident.address,
+            duplicateReports: nearbyIncident.number_of_reports.toString(),
+            duplicateUpvotes: nearbyIncident.no_of_upvotes.toString(),
+            duplicateImage: nearbyIncident.thumbnail,
+            duplicateDate: nearbyIncident.report_date,
+          };
+        } else {
+          console.log('ℹ️ No similar incidents found');
+        }
+      }
+      
       // Navigate to confirm screen with severity and location importance
-      setTimeout(() => {
-        setBusy(false);
-        router.push({
-          pathname: "/(main)/scan-confirm",
-          params: {
-            uri: params.uri,
-            title,
-            type: category,
-            lat: coords?.latitude.toString(),
-            lng: coords?.longitude.toString(),
-            severity: severityAi.toString(),
-            locationImportance: locationImportance.toString(),
-            injured: injured?.toString(),
-          },
-        });
-      }, 600);
+      setBusy(false);
+      router.push({
+        pathname: "/(main)/scan-confirm",
+        params: {
+          uri: params.uri,
+          title,
+          type: category,
+          lat: coords?.latitude.toString(),
+          lng: coords?.longitude.toString(),
+          severity: severityAi.toString(),
+          locationImportance: locationImportance.toString(),
+          injured: injured?.toString(),
+          ...duplicateParams,
+        },
+      });
     } catch (error) {
       console.error('Error in onSubmit:', error);
       setBusy(false);

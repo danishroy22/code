@@ -139,7 +139,7 @@ export default function ScanConfirm() {
       if (hasDuplicate) {
         // Add report to existing incident
         console.log("📝 Adding report to existing incident...");
-        await addReportToIncident(user.id, duplicateId as string);
+        await addReportToIncident(user.id, duplicateId as string, injured === "true");
         
         console.log("Injury reported on duplicate:", injured === "true" ? "Yes" : "No");
         console.log("✅ Report added successfully");
