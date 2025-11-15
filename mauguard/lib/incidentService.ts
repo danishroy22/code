@@ -197,7 +197,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       num_of_issues: injuryCount,
       priority_score: priority.priorityScore,
       priority_level: priority.priorityLevel,
-      status: 'new',
+      status: 'not_started',
     };
     
     console.log("\n📤 SUPABASE PAYLOAD (Before Insert):");
@@ -224,7 +224,7 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           num_of_issues: injuryCount,
           priority_score: Number(priority.priorityScore),
           priority_level: priority.priorityLevel,
-          status: 'new',
+          status: 'not_started',
         },
       ])
       .select()
