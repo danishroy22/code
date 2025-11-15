@@ -1,5 +1,5 @@
 // app/(main)/reports.tsx
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -8,64 +8,36 @@ import {
   ScrollView,
   TouchableOpacity,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { supabase } from "../../../lib/supabase";
 
-type Status = "IDLE" | "SOLVED" | "ON WAY";
+type Status = "not_started" | "in_progress" | "done";
 
 type Report = {
   id: string;
   title: string;
-  date: string; // already formatted for display
+  date: string;
   place: string;
   status: Status;
-  image: any;
+  image: string;
+  reportCount: number;
+  upvotes: number;
 };
 
-const DATA: Report[] = [
-  {
-    id: "r1",
-    title: "Faulty Wire",
-    date: "26 October 2025",
-    place: "Royal Rd, Ernest Florent",
-    status: "IDLE",
-    image: require("../../../assets/images/faultywire.png"),
-  },
-  {
-    id: "r2",
-    title: "Faulty Wire",
-    date: "26 October 2025",
-    place: "Royal Rd, Ernest Florent",
-    status: "SOLVED",
-    image: require("../../../assets/images/faultywire.png"),
-  },
-  {
-    id: "r3",
-    title: "Faulty Wire",
-    date: "26 October 2025",
-    place: "Royal Rd, Ernest Florent",
-    status: "ON WAY",
-    image: require("../../../assets/images/faultywire.png"),
-  },
-];
-
 const statusStyle = (s: Status) => {
-  switch (s) {
-    case "SOLVED":
-      return { bg: "#27AE37", fg: "#FFFFFF" };
-    case "ON WAY":
-      return { bg: "#DD8100", fg: "#FFFFFF" };
-    default:
-      return { bg: "#111111", fg: "#FFFFFF" };
-  }
+  const normalized = String(s).toLowerCase();
+  if (normalized === "done")
+    return { bg: "#27AE37", fg: "#FFFFFF", label: "DONE" };
+  if (normalized === "in_progress")
+    return { bg: "#DD8100", fg: "#FFFFFF", label: "IN PROGRESS" };
+  return { bg: "#111111", fg: "#FFFFFF", label: "NOT STARTED" };
 };
 
 const StatusPill = ({ status }: { status: Status }) => {
   const c = statusStyle(status);
   return (
     <View style={[styles.pill, { backgroundColor: c.bg }]}>
-      <Text style={[styles.pillText, { color: c.fg }]}>{status}</Text>
+      <Text style={[styles.pillText, { color: c.fg }]}>{c.label}</Text>
     </View>
   );
 };
@@ -73,28 +45,36 @@ const StatusPill = ({ status }: { status: Status }) => {
 const ReportItem = ({ r }: { r: Report }) => {
   return (
     <TouchableOpacity activeOpacity={0.9} style={styles.card}>
-      <StatusPill status={r.status} />
-      
-      <Image source={r.image} style={styles.thumb} />
-      
+      {/* Thumbnail */}
+      <Image
+        source={{ uri: r.image || "https://via.placeholder.com/75" }}
+        style={styles.thumb}
+      />
+
+      {/* Right Container */}
       <View style={{ flex: 1 }}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
-            {r.title}
-          </Text>
-          <Text style={styles.dateText}>{r.date}</Text>
+        {/* Title + Status */}
+        <View style={styles.topRow}>
+          <Text style={styles.title}>{r.title}</Text>
+          <StatusPill status={r.status} />
         </View>
 
-        {/* location */}
-        <View style={styles.metaRow}>
-          <Image 
-            source={require("../../../assets/icons/locationMark.png")} 
-            style={{ width: 16, height: 16 }}
-            resizeMode="contain"
+        {/* Date */}
+        <Text style={styles.dateText}>{r.date}</Text>
+
+        {/* Location */}
+        <View style={styles.locationRow}>
+          <Image
+            source={require("../../../assets/icons/locationMark.png")}
+            style={styles.locationIcon}
           />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {r.place}
-          </Text>
+          <Text style={styles.placeText}>{r.place}</Text>
+        </View>
+
+        {/* Stats Row */}
+        <View style={styles.statsRow}>
+          <Text style={styles.statText}>📊 {r.reportCount} reports</Text>
+          <Text style={styles.statText}>👍 {r.upvotes} upvotes</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -103,19 +83,52 @@ const ReportItem = ({ r }: { r: Report }) => {
 
 export default function ReportsScreen() {
   const insets = useSafeAreaInsets();
+  const [reports, setReports] = useState<Report[]>([]);
+
+  useEffect(() => {
+    async function loadReports() {
+      const { data, error } = await supabase
+        .from("incident")
+        .select(
+          "incident_id, title, address, thumbnail, number_of_reports, no_of_upvotes, status, report_date"
+        )
+        .limit(100);
+
+      if (error || !data) {
+        console.error(error);
+        return;
+      }
+
+      const formatted: Report[] = data.map((i: any) => ({
+        id: i.incident_id,
+        title: i.title || "Incident",
+        date: i.report_date
+          ? new Date(i.report_date).toLocaleDateString()
+          : "Unknown",
+        place: i.address || "Unknown Location",
+        status: i.status || "not_started",
+        image: i.thumbnail || "",
+        reportCount: i.number_of_reports || 0,
+        upvotes: i.no_of_upvotes || 0,
+      }));
+
+      setReports(formatted);
+    }
+
+    loadReports();
+  }, []);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: 26,
-          paddingTop: 10,
-          paddingBottom: 92 + insets.bottom, // room for tab bar
+          paddingBottom: insets.bottom + 80,
         }}
-        showsVerticalScrollIndicator={false}
       >
         <Text style={styles.h1}>Your Reports</Text>
 
-        {DATA.map((r) => (
+        {reports.map((r) => (
           <ReportItem r={r} key={r.id} />
         ))}
       </ScrollView>
@@ -126,79 +139,94 @@ export default function ReportsScreen() {
 const styles = StyleSheet.create({
   h1: {
     fontFamily: "Figtree-SemiBold",
-    fontWeight: "600",
     fontSize: 32,
-    color: "#111111",
-    letterSpacing: -0.96,
+    color: "#111",
     marginBottom: 20,
-    marginTop: 6,
+    marginTop: 50,
+    letterSpacing: -0.8,
   },
+
   card: {
     flexDirection: "row",
-    gap: 19,
-    alignItems: "center",
-    paddingTop: 18,
-    paddingBottom: 18,
-    paddingHorizontal: 16,
+    padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E0DCDC",
+    borderColor: "#E4E4E4",
     backgroundColor: "#fff",
     marginBottom: 16,
-    position: "relative",
+    gap: 14,
   },
+
   thumb: {
-    width: 75,
-    height: 75,
-    borderRadius: 8,
-    backgroundColor: "#AEAEAE",
+    width: 80,
+    height: 80,
+    borderRadius: 10,
+    backgroundColor: "#ccc",
   },
-  titleRow: {
-    flexDirection: "column",
-    gap: 1,
-    marginBottom: 19,
+
+  topRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
+
   title: {
-    fontFamily: "Figtree-SemiBold",
-    fontWeight: "600",
-    fontSize: 20,
-    color: "#111111",
-    letterSpacing: -0.6,
+    fontFamily: "Figtree-Bold",
+    fontSize: 18,
+    color: "#111",
+    flexShrink: 1,
+    marginRight: 10,
   },
+
   dateText: {
     fontFamily: "Figtree-Medium",
-    fontWeight: "500",
-    fontSize: 12,
-    color: "#737373",
-    letterSpacing: -0.36,
+    fontSize: 13,
+    color: "#555",
+    marginTop: 2,
+    marginBottom: 8,
   },
+
   pill: {
-    position: "absolute",
-    top: 11,
-    right: 12,
-    borderRadius: 6,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 4,
+    borderRadius: 6,
   },
+
   pillText: {
     fontFamily: "Figtree-Bold",
-    fontWeight: "700",
-    fontSize: 12,
-    letterSpacing: 1.56,
+    fontSize: 11,
+    letterSpacing: 1,
   },
-  metaRow: {
+
+  locationRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    marginBottom: 6,
   },
-  metaText: {
+
+  locationIcon: {
+    width: 16,
+    height: 16,
+    marginRight: 6,
+    resizeMode: "contain",
+  },
+
+  placeText: {
     fontFamily: "Figtree-Medium",
-    fontWeight: "500",
     fontSize: 14,
-    color: "#111111",
-    letterSpacing: -0.42,
+    color: "#111",
     flexShrink: 1,
+  },
+
+  statsRow: {
+    flexDirection: "row",
+    gap: 18,
+    marginTop: 6,
+  },
+
+  statText: {
+    fontFamily: "Figtree-Medium",
+    fontSize: 13,
+    color: "#444",
   },
 });
