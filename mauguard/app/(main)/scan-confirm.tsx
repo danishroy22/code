@@ -12,6 +12,7 @@ export default function ScanConfirm() {
   const router = useRouter();
   const { user } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false); // Prevent double submission
   const { 
     uri, 
     title, 
@@ -64,13 +65,22 @@ export default function ScanConfirm() {
   };
 
   const saveIncident = async () => {
+    // Prevent double submission
+    if (submitted || loading) {
+      console.warn("⚠️ Submit already in progress, ignoring duplicate request");
+      return;
+    }
+
     if (!uri || !title || !type || !lat || !lng) {
       Alert.alert("Error", "Missing required incident data");
       return;
     }
 
     try {
+      setSubmitted(true); // Mark as submitted immediately
       setLoading(true);
+      
+      console.log("📝 Saving incident...");
       
       // Save to Supabase
       const latitude = parseFloat(lat);
@@ -90,9 +100,11 @@ export default function ScanConfirm() {
         userId: user?.id,
         severity_ai: parseInt(severity || "0"),
         location_importance: parseInt(locationImportance || "5"),
+        injured: injured === "true",
       });
       
-      console.log("Injury reported:", injured === "true" ? "Yes" : "No");
+      console.log("✅ Injury reported:", injured === "true" ? "Yes" : "No");
+      console.log("✅ Incident saved successfully");
 
       // Navigate to success screen
       router.push({ 
@@ -101,6 +113,7 @@ export default function ScanConfirm() {
       });
     } catch (error) {
       console.error("Failed to save incident:", error);
+      setSubmitted(false); // Allow retry on error
       Alert.alert("Error", "Failed to save incident. Please try again.");
     } finally {
       setLoading(false);
@@ -108,19 +121,28 @@ export default function ScanConfirm() {
   };
 
   const goYes = async () => {
+    // Prevent double submission
+    if (submitted || loading) {
+      console.warn("⚠️ Submit already in progress, ignoring duplicate request");
+      return;
+    }
+
     if (!user?.id) {
       Alert.alert("Error", "You must be logged in to report incidents");
       return;
     }
 
     try {
+      setSubmitted(true); // Mark as submitted immediately
       setLoading(true);
 
       if (hasDuplicate) {
         // Add report to existing incident
+        console.log("📝 Adding report to existing incident...");
         await addReportToIncident(user.id, duplicateId as string);
         
         console.log("Injury reported on duplicate:", injured === "true" ? "Yes" : "No");
+        console.log("✅ Report added successfully");
         
         router.push({
           pathname: "/(main)/scan-success",
@@ -137,6 +159,7 @@ export default function ScanConfirm() {
       }
     } catch (error) {
       console.error("Failed to add report:", error);
+      setSubmitted(false); // Allow retry on error
       Alert.alert("Error", "Failed to add report. Please try again.");
     } finally {
       setLoading(false);
@@ -144,6 +167,11 @@ export default function ScanConfirm() {
   };
 
   const goNo = async () => {
+    // Prevent double submission
+    if (submitted || loading) {
+      console.warn("⚠️ Submit already in progress, ignoring duplicate request");
+      return;
+    }
     // User says it doesn't match - create new incident
     await saveIncident();
   };

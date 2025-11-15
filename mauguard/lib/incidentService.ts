@@ -4,6 +4,8 @@ import { calculatePriority } from './priorityCalculator';
 import { calculateTimeWeight } from './timeWeight';
 import { calculateEquityBoost } from './equityBoost';
 import { calculateUpvoteWeight } from './upvoteWeight';
+import { calculateReportsWeight } from './reportsWeight';
+import { calculateIssuesWeight } from './issuesWeight';
 
 export interface IncidentData {
   title: string;
@@ -14,6 +16,7 @@ export interface IncidentData {
   userId?: string;
   severity_ai?: number;
   location_importance?: number;
+  injured?: boolean;
 }
 
 export interface Incident extends IncidentData {
@@ -137,9 +140,30 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     console.log(`  Formula: 1 + log10(1 + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
     console.log(`  Result: ${upvoteWeight}/10`);
     
+    // Calculate reports weight (1 report for the initial report)
+    console.log("\n📊 REPORTS WEIGHT CALCULATION STEP:");
+    console.log(`  Input: reports = 1 (initial report on creation)`);
+    const reportsWeight = calculateReportsWeight(1);
+    console.log(`  Formula: 1 + log10(1 + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
+    console.log(`  Result: ${reportsWeight}/10`);
+    
+    // Calculate issues weight (1 if user confirmed injury, 0 otherwise)
+    const injuryCount = incident.injured ? 1 : 0;
+    console.log("\n📊 ISSUES WEIGHT CALCULATION STEP:");
+    console.log(`  Input: issues = ${injuryCount} (${incident.injured ? "user confirmed injury" : "no injuries reported"})`);
+    const issuesWeight = calculateIssuesWeight(injuryCount);
+    if (injuryCount > 0) {
+      console.log(`  Formula: 1 + log10(${injuryCount} + 1) * 3 = 1 + log10(2) * 3 = 1 + 0.301 * 3 = 1.90`);
+    } else {
+      console.log(`  Formula: 1 + log10(0 + 1) * 3 = 1 + log10(1) * 3 = 1 + 0 * 3 = 1.00`);
+    }
+    console.log(`  Result: ${issuesWeight}/10`);
+    
     console.log("\n⏱️ Time Weight: " + timeWeight);
     console.log("⚖️ Equity Boost: " + equityBoost + "/10");
     console.log("⬆️ Upvote Weight: " + upvoteWeight + "/10");
+    console.log("📋 Reports Weight: " + reportsWeight + "/10");
+    console.log("⚠️ Issues Weight: " + issuesWeight + "/10");
     
     // Calculate priority with actual metrics from database
     const priority = calculatePriority({
@@ -148,6 +172,8 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       time_weight: timeWeight,
       equity_boost: equityBoost,
       upvote_weight: upvoteWeight,
+      reports_weight: reportsWeight,
+      num_of_issues: issuesWeight,
     });
     
     console.log(`\n🎯 Priority Score: ${priority.priorityScore}/10 (${priority.priorityLevel})`);
@@ -167,6 +193,8 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
       time_weight: timeWeight,
       equity_boost: equityBoost,
       upvote_weight: upvoteWeight,
+      reports_weight: reportsWeight,
+      num_of_issues: injuryCount,
       priority_score: priority.priorityScore,
       priority_level: priority.priorityLevel,
       status: 'not_started',
@@ -192,6 +220,8 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
           time_weight: Number(timeWeight),
           equity_boost: Number(equityBoost),
           upvote_weight: Number(upvoteWeight),
+          reports_weight: Number(reportsWeight),
+          num_of_issues: injuryCount,
           priority_score: Number(priority.priorityScore),
           priority_level: priority.priorityLevel,
           status: 'not_started',
@@ -210,8 +240,25 @@ export async function createIncident(incident: IncidentData): Promise<Incident> 
     console.log("Saved time_weight:", data.time_weight);
     console.log("Saved equity_boost:", data.equity_boost);
     console.log("Saved upvote_weight:", data.upvote_weight);
+    console.log("Saved reports_weight:", data.reports_weight);
+    console.log("Saved num_of_issues:", data.num_of_issues);
     console.log("Saved priority_score:", data.priority_score);
     console.log("Saved priority_level:", data.priority_level);
+    
+    // ✅ VERIFICATION: Complete breakdown after database save
+    console.log("\n✅ DATABASE PERSISTENCE VERIFICATION:");
+    console.log("━".repeat(60));
+    console.log("📊 ALL METRIC VALUES SAVED TO SUPABASE:");
+    console.log(`  ├─ severity_ai (stored as 'severity'): ${data.severity} (normalized: ${data.severity * 2}/10)`);
+    console.log(`  ├─ location_importance: ${data.location_importance}/10`);
+    console.log(`  ├─ time_weight: ${data.time_weight}/10`);
+    console.log(`  ├─ equity_boost: ${data.equity_boost}/10`);
+    console.log(`  ├─ upvote_weight: ${data.upvote_weight}/10 (based on ${data.no_of_upvotes} upvotes)`);
+    console.log(`  ├─ reports_weight: ${data.reports_weight}/10 (based on ${data.number_of_reports} reports) ✅`);
+    console.log(`  ├─ num_of_issues: ${data.num_of_issues} injuries (0 initially, incremented when users confirm injury) ✅`);
+    console.log(`  └─ priority_score: ${data.priority_score}/10 (${data.priority_level})`);
+    console.log("━".repeat(60));
+    console.log(`✅ Incident successfully stored with ID: ${data.incident_id}\n`);
     
     // Auto-upvote if user provided
     if (incident.userId) {
@@ -306,6 +353,8 @@ export async function upvoteIncident(userId: string, incidentId: string): Promis
         time_weight: updatedIncident.time_weight || 1,
         equity_boost: updatedIncident.equity_boost || 5,
         upvote_weight: newUpvoteWeight,
+        reports_weight: updatedIncident.reports_weight || 1,
+        num_of_issues: updatedIncident.num_of_issues || 1,
       });
 
       // Update priority and upvote weight fields
@@ -508,6 +557,8 @@ export async function addReportToIncident(userId: string, incidentId: string): P
       time_weight: incident.time_weight || 1,
       equity_boost: incident.equity_boost || 5,
       upvote_weight: newUpvoteWeight,
+      reports_weight: incident.reports_weight || 1,
+      num_of_issues: incident.num_of_issues || 1,
     });
 
     await supabase
